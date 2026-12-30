@@ -2,6 +2,7 @@
   'use strict';
 
   const D = window.OrdoData;
+  const SHEETS = window.OrdoThreatSheets || {};
   const DRAFT_KEY = 'ordo_draft_v2';
   const MISSIONS_KEY = 'ordo_missoes_v2';
   const LEGACY_CASES_KEY = 'ordo_cases_v1';
@@ -24,9 +25,11 @@
     prepMode: 'nenhum',
     scenes: [],
     pinnedThreats: { principal: null, secundaria: null },
+    combatHp: {},
     npcs: [],
     npcGenderPref: 'random',
     activeModalTable: 'sujeito',
+    activeSheetThreat: null,
     threatFilter: { element: 'all', diff: 'balanced', search: '' },
     missionsFilter: { element: 'all', search: '' },
     locks: {
@@ -54,6 +57,36 @@
 
   function roll2d20() {
     return roll(20) + roll(20);
+  }
+
+  function rollExpression(expr, label) {
+    const clean = expr.replace(/\s+/g, '');
+    const m = clean.match(/^(-?)(\d*)d(\d+)([+-]\d+)?$/i);
+    if (!m) return null;
+
+    const neg = m[1] === '-';
+    const count = Math.max(1, Number(m[2] || 1));
+    const sides = Number(m[3]);
+    const mod = m[4] ? Number(m[4]) : 0;
+
+    const rolls = [];
+    for (let i = 0; i < count; i++) rolls.push(roll(sides));
+
+    let total = 0;
+    let detail = '';
+    if (sides === 20) {
+      const chosen = neg ? Math.min(...rolls) : Math.max(...rolls);
+      total = chosen + mod;
+      const modeLabel = count > 1 ? (neg ? `menor ${chosen}` : `maior ${chosen}`) : `${chosen}`;
+      detail = `[${rolls.join(', ')}] → ${modeLabel}${mod >= 0 ? (mod ? ` + ${mod}` : '') : ` - ${Math.abs(mod)}`} = ${total}`;
+    } else {
+      const sum = rolls.reduce((a, b) => a + b, 0);
+      total = sum + mod;
+      detail = `[${rolls.join(', ')}]${mod >= 0 ? (mod ? ` + ${mod}` : '') : ` - ${Math.abs(mod)}`} = ${total}`;
+    }
+
+    showToast(`${label ? `${label} (${clean})` : clean}: ${detail}`);
+    return total;
   }
 
   function rollTipoObjeto() {
@@ -352,7 +385,7 @@
     const el = getActiveElement();
     if (!loc) return 'Novo Caso Paranormal';
     const locName = loc.texto
-      .replace(/\b\w/g, (c) => c.toUpperCase())
+      .replace(/(?:^|\s)([a-záéíóúâêôãõç])/g, (m) => m.toUpperCase())
       .replace(/\b(De|Da|Do|Dos|Ou)\b/g, (w) => w.toLowerCase());
     const prep = loc.genero === 'f' ? 'da' : loc.genero === 'mp' ? 'dos' : 'do';
     const statusSuffix = loc.status ? ` ${loc.status.charAt(0).toUpperCase() + loc.status.slice(1)}` : '';
@@ -482,6 +515,205 @@
     ];
   }
 
+  // --- Pentagrama SVG (Estilo Ordem Paranormal do Cellbit) ---
+  function renderPentagramSvg(atributos, size) {
+    const s = size || 210;
+    const cx = s / 2;
+    const cy = s / 2 + 2;
+    const rOuter = s * 0.34;
+    const rStar = s * 0.30;
+    const nodeR = s < 150 ? 13 : 18;
+    const labelSize = s < 150 ? 7.5 : 9;
+    const valSize = s < 150 ? 10.5 : 13.5;
+
+    // Vertices: AGI (top), INT (top-right), PRE (bottom-right), VIG (bottom-left), FOR (top-left)
+    const keys = [
+      { key: 'agi', label: 'AGI', deg: -90 },
+      { key: 'int', label: 'INT', deg: -18 },
+      { key: 'pre', label: 'PRE', deg: 54 },
+      { key: 'vig', label: 'VIG', deg: 126 },
+      { key: 'for', label: 'FOR', deg: 198 }
+    ];
+
+    const pts = keys.map((k) => {
+      const rad = (k.deg * Math.PI) / 180;
+      return {
+        ...k,
+        x: cx + rOuter * Math.cos(rad),
+        y: cy + rOuter * Math.sin(rad),
+        sx: cx + rStar * Math.cos(rad),
+        sy: cy + rStar * Math.sin(rad)
+      };
+    });
+
+    // Pentagram star order: 0 -> 2 -> 4 -> 1 -> 3 -> 0
+    const starOrder = [0, 2, 4, 1, 3, 0];
+    const starPoints = starOrder.map((i) => `${pts[i].sx.toFixed(1)},${pts[i].sy.toFixed(1)}`).join(' ');
+    const polyPoints = pts.map((p) => `${p.sx.toFixed(1)},${p.sy.toFixed(1)}`).join(' ');
+
+    const nodesHtml = pts.map((p) => {
+      const val = atributos[p.key] !== undefined ? atributos[p.key] : 1;
+      return `
+        <g>
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${nodeR}" fill="#0B0A10" stroke="var(--sheet-accent)" stroke-width="1.6"/>
+          <text x="${p.x.toFixed(1)}" y="${(p.y - (s < 150 ? 2 : 3)).toFixed(1)}" text-anchor="middle" fill="#9D97A8" font-family="Space Grotesk, sans-serif" font-size="${labelSize}" font-weight="700">${p.label}</text>
+          <text x="${p.x.toFixed(1)}" y="${(p.y + (s < 150 ? 7.5 : 10)).toFixed(1)}" text-anchor="middle" fill="#F2EFE9" font-family="JetBrains Mono, monospace" font-size="${valSize}" font-weight="700">${val}</text>
+        </g>
+      `;
+    }).join('');
+
+    return `
+      <div class="pentagram-wrap">
+        <svg class="pentagram-svg" viewBox="0 0 ${s} ${s}" width="${s}" height="${s}" aria-label="Pentagrama de Atributos">
+          <circle cx="${cx}" cy="${cy}" r="${(rOuter * 0.94).toFixed(1)}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1" stroke-dasharray="3 3"/>
+          <polygon points="${polyPoints}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+          <polyline points="${starPoints}" fill="none" stroke="var(--sheet-accent)" stroke-opacity="0.65" stroke-width="1.4"/>
+          ${nodesHtml}
+        </svg>
+      </div>
+    `;
+  }
+
+  function linkDiceButtons(text) {
+    const escaped = escapeHtml(text);
+    return escaped.replace(/(-?\d*d\d+(?:[+-]\d+)?)/gi, (match) => {
+      return `<button type="button" class="dice-roll-btn" data-roll-expr="${match}">${match}</button>`;
+    });
+  }
+
+  // --- Ficha de Ameaça Completa ---
+  function openThreatSheet(threat) {
+    const sheet = SHEETS[threat.nome];
+    if (!sheet) {
+      showToast('Ficha detalhada indisponível para esta ameaça.');
+      return;
+    }
+
+    state.activeSheetThreat = threat;
+    const elMeta = getElementById(threat.elemento);
+    const modal = document.getElementById('sheet-modal');
+    modal.style.setProperty('--sheet-accent', elMeta.cor);
+
+    document.getElementById('sheet-modal-tag').textContent =
+      `${threat.categoria.toUpperCase()} · PÁGINA ${threat.pagina}`;
+    document.getElementById('sheet-modal-title').textContent = threat.nome;
+
+    if (state.combatHp[threat.nome] === undefined) {
+      state.combatHp[threat.nome] = sheet.pv.max;
+    }
+
+    renderThreatSheetBody();
+    modal.hidden = false;
+  }
+
+  function renderThreatSheetBody() {
+    const threat = state.activeSheetThreat;
+    if (!threat) return;
+    const sheet = SHEETS[threat.nome];
+    const body = document.getElementById('sheet-modal-body');
+
+    const currentHp = Math.max(0, Math.min(sheet.pv.max, state.combatHp[threat.nome] ?? sheet.pv.max));
+    const ratio = sheet.pv.max > 0 ? currentHp / sheet.pv.max : 0;
+    const isDead = currentHp === 0;
+    const isMachucado = !isDead && currentHp <= sheet.pv.machucado;
+    const statusClass = isDead ? 'status-derrotado' : isMachucado ? 'status-machucado' : 'status-ok';
+    const statusLabel = isDead ? 'DERROTADO' : isMachucado ? 'MACHUCADO' : 'SAUDÁVEL';
+
+    const ppHtml = sheet.presenca
+      ? `<div class="sheet-pp-alert"><strong>Presença Perturbadora:</strong> ${escapeHtml(sheet.presenca)}</div>`
+      : '';
+
+    const traitsLines = [];
+    if (sheet.resistencias) traitsLines.push(`<div><strong>Resistências:</strong> ${escapeHtml(sheet.resistencias)}</div>`);
+    if (sheet.imunidades) traitsLines.push(`<div><strong>Imunidades:</strong> ${escapeHtml(sheet.imunidades)}</div>`);
+    if (sheet.vulnerabilidades) traitsLines.push(`<div><strong>Vulnerabilidades:</strong> ${escapeHtml(sheet.vulnerabilidades)}</div>`);
+    if (sheet.pericias) traitsLines.push(`<div><strong>Perícias:</strong> ${linkDiceButtons(sheet.pericias)}</div>`);
+    traitsLines.push(`<div><strong>Deslocamento:</strong> ${escapeHtml(sheet.deslocamento)}</div>`);
+
+    const acoesHtml = sheet.acoes.map((a) => `
+      <div class="action-card">
+        <div class="action-head">
+          <span class="action-type-badge">${escapeHtml(a.tipo)}</span>
+          <span class="action-title">${escapeHtml(a.titulo)}</span>
+        </div>
+        <p class="action-body">${linkDiceButtons(a.detalhes || '')}</p>
+      </div>
+    `).join('');
+
+    body.innerHTML = `
+      <div class="sheet-hero">
+        <div>
+          <div class="sheet-badges">
+            <span class="sheet-pill sheet-pill-accent">VD ${escapeHtml(String(threat.vdLabel || threat.vd))}</span>
+            <span class="sheet-pill">${escapeHtml(sheet.tipoTamanho)}</span>
+          </div>
+          ${ppHtml}
+          <div class="vital-row">
+            <div class="vital-head">
+              <span class="vital-label">PONTOS DE VIDA (PV)</span>
+              <span class="vital-val">${currentHp} / ${escapeHtml(sheet.pv.display)} <small style="color:var(--text-muted)">(Machucado: ${sheet.pv.machucado})</small></span>
+            </div>
+            <div class="vital-bar">
+              <div class="vital-fill vital-fill-pv" style="transform: scaleX(${ratio.toFixed(3)})"></div>
+              <div class="vital-machucado-tick" title="Limiar Machucado (50%)"></div>
+            </div>
+          </div>
+          <div class="sheet-hp-controls">
+            <button type="button" class="hp-btn hp-btn-dmg" data-hp-delta="-10">-10</button>
+            <button type="button" class="hp-btn hp-btn-dmg" data-hp-delta="-5">-5</button>
+            <button type="button" class="hp-btn hp-btn-dmg" data-hp-delta="-1">-1</button>
+            <button type="button" class="hp-btn hp-btn-heal" data-hp-delta="1">+1</button>
+            <button type="button" class="hp-btn hp-btn-heal" data-hp-delta="5">+5</button>
+            <button type="button" class="hp-btn" data-hp-reset="1">Reset</button>
+            <span class="status-chip ${statusClass}">${statusLabel}</span>
+          </div>
+        </div>
+        ${renderPentagramSvg(sheet.atributos, 200)}
+      </div>
+
+      <div class="sheet-stats-strip">
+        <div class="defesa-shield">
+          <span>DEFESA</span>
+          <strong>${escapeHtml(String(sheet.defesa))}</strong>
+        </div>
+        <div class="sheet-subgrid">
+          <div class="stat-cell"><span>FORTITUDE</span><strong>${linkDiceButtons(sheet.testes.fortitude)}</strong></div>
+          <div class="stat-cell"><span>REFLEXOS</span><strong>${linkDiceButtons(sheet.testes.reflexos)}</strong></div>
+          <div class="stat-cell"><span>VONTADE</span><strong>${linkDiceButtons(sheet.testes.vontade)}</strong></div>
+          <div class="stat-cell"><span>PERCEPÇÃO</span><strong>${linkDiceButtons(sheet.sentidos.percepcao)}</strong></div>
+          <div class="stat-cell"><span>INICIATIVA</span><strong>${linkDiceButtons(sheet.sentidos.iniciativa)}</strong></div>
+          <div class="stat-cell"><span>DESLOCAMENTO</span><strong>${escapeHtml(sheet.deslocamento)}</strong></div>
+        </div>
+      </div>
+
+      <div class="sheet-traits-box">${traitsLines.join('')}</div>
+
+      <div class="sheet-actions-list">${acoesHtml}</div>
+    `;
+
+    body.querySelectorAll('[data-hp-delta]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const delta = Number(btn.dataset.hpDelta);
+        state.combatHp[threat.nome] = Math.max(0, Math.min(sheet.pv.max, (state.combatHp[threat.nome] ?? sheet.pv.max) + delta));
+        renderThreatSheetBody();
+      });
+    });
+
+    const resetBtn = body.querySelector('[data-hp-reset]');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        state.combatHp[threat.nome] = sheet.pv.max;
+        renderThreatSheetBody();
+      });
+    }
+
+    body.querySelectorAll('.dice-roll-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        rollExpression(btn.dataset.rollExpr, threat.nome);
+      });
+    });
+  }
+
   // --- Mission Generation ---
   function startNewMission() {
     state.caseId = `OR-${String(roll(8999) + 1000)}`;
@@ -545,7 +777,7 @@
     renderAll();
   }
 
-  // --- NPC Generator ---
+  // --- NPC Generator + Ficha de Agente ---
   function pickOrigem(sum) {
     return D.ORIGENS.find((o) => sum >= o.min && sum <= o.max) || D.ORIGENS[0];
   }
@@ -591,6 +823,37 @@
     return { apList, persList };
   }
 
+  function buildNpcStats(kind) {
+    const isStrong = kind === 'sujeito' || kind === 'destaque';
+    const isAlly = kind === 'aliado';
+    const base = {
+      agi: roll(2) + (isAlly ? 1 : 0),
+      for: roll(2),
+      int: roll(2) + (isStrong ? 1 : 0),
+      pre: roll(2) + (isStrong ? 1 : 0),
+      vig: roll(2)
+    };
+    const nex = isStrong ? 20 : isAlly ? 15 : 5;
+    const pvMax = 12 + base.vig * 4 + (isStrong ? 12 : isAlly ? 8 : 0);
+    const sanMax = 12 + base.pre * 4 + (isStrong ? 8 : 4);
+    const peMax = 2 + base.pre + (isStrong ? 6 : isAlly ? 4 : 1);
+    return {
+      atributos: base,
+      nex,
+      vitais: { pv: pvMax, pvMax, san: sanMax, sanMax, pe: peMax, peMax }
+    };
+  }
+
+  function ensureNpcStats(npc) {
+    if (!npc.atributos || !npc.vitais) {
+      const s = buildNpcStats(npc.kind || 'figurante');
+      npc.atributos = s.atributos;
+      npc.nex = s.nex;
+      npc.vitais = s.vitais;
+    }
+    return npc;
+  }
+
   function generateNpc(kind) {
     const gender = state.npcGenderPref === 'random'
       ? (roll(2) === 1 ? 'f' : 'm')
@@ -605,6 +868,7 @@
     const idadeObj = pickIdade();
     const isDestaque = kind === 'destaque' || kind === 'sujeito';
     const traits = pickTraits(isDestaque ? 3 : 1);
+    const stats = buildNpcStats(kind);
 
     let papel = 'Figurante';
     let funcao = origem.nome;
@@ -648,7 +912,10 @@
       objetivo,
       aparencias: traits.apList,
       personalidades: traits.persList,
-      tipoAliado
+      tipoAliado,
+      atributos: stats.atributos,
+      nex: stats.nex,
+      vitais: stats.vitais
     });
 
     saveDraft();
@@ -723,7 +990,9 @@
 
     applyElementTheme();
 
-    // Story sentence
+    const banner = document.querySelector('.case-banner');
+    if (banner) banner.classList.add('hud-frame');
+
     const m = state.mission;
     const el = document.getElementById('story-sentence');
     el.innerHTML = '';
@@ -756,7 +1025,6 @@
       }
     });
 
-    // 6 Pillars
     const grid = document.getElementById('pillars-grid');
     grid.innerHTML = '';
     const defs = [
@@ -901,20 +1169,32 @@
 
     filtered.forEach((a) => {
       const elMeta = getElementById(a.elemento);
+      const sheet = SHEETS[a.nome];
       const item = document.createElement('div');
       item.className = 'threat-item';
+
+      const miniStats = sheet
+        ? `<div class="threat-mini-stats"><span>PV ${escapeHtml(sheet.pv.display)}</span><span>·</span><span>DEF ${escapeHtml(String(sheet.defesa))}</span><span>·</span><span>${escapeHtml(sheet.deslocamento)}</span></div>`
+        : '';
 
       item.innerHTML =
         `<div class="threat-item-top">` +
           `<span class="threat-name">${escapeHtml(a.nome)}</span>` +
           `<span class="threat-vd">VD ${escapeHtml(String(a.vdLabel || a.vd))}</span>` +
         `</div>` +
-        `<div class="threat-meta">${escapeHtml(a.categoria)} · p. ${a.pagina}</div>`;
+        `<div class="threat-meta">${escapeHtml(a.categoria)} · p. ${a.pagina}</div>` +
+        miniStats;
 
       item.style.borderLeft = `3px solid ${elMeta.cor}`;
 
       const actions = document.createElement('div');
       actions.className = 'threat-actions';
+
+      const btnSheet = document.createElement('button');
+      btnSheet.type = 'button';
+      btnSheet.className = 'threat-btn threat-btn-sheet';
+      btnSheet.textContent = 'Abrir Ficha';
+      btnSheet.addEventListener('click', () => openThreatSheet(a));
 
       const btnP = document.createElement('button');
       btnP.type = 'button';
@@ -938,7 +1218,7 @@
         showToast(`${a.nome} fixada como Ameaça Secundária.`);
       });
 
-      actions.append(btnP, btnS);
+      actions.append(btnSheet, btnP, btnS);
       item.appendChild(actions);
       list.appendChild(item);
     });
@@ -957,6 +1237,15 @@
     const txt = document.createElement('span');
     txt.textContent = `${threat.nome} (VD ${threat.vdLabel || threat.vd} · p. ${threat.pagina})`;
 
+    const actions = document.createElement('div');
+    actions.className = 'pinned-actions';
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'icon-btn active';
+    openBtn.textContent = 'Ficha';
+    openBtn.addEventListener('click', () => openThreatSheet(threat));
+
     const rm = document.createElement('button');
     rm.type = 'button';
     rm.className = 'icon-btn';
@@ -967,7 +1256,8 @@
       renderStep3();
     });
 
-    container.append(txt, rm);
+    actions.append(openBtn, rm);
+    container.append(txt, actions);
   }
 
   function renderStep4() {
@@ -1096,29 +1386,54 @@
       return;
     }
 
-    state.npcs.forEach((npc, idx) => {
+    state.npcs.forEach((rawNpc, idx) => {
+      const npc = ensureNpcStats(rawNpc);
       const card = document.createElement('article');
-      card.className = 'npc-card';
+      card.className = 'npc-card hud-frame';
+      card.style.setProperty('--sheet-accent', 'var(--el-color)');
 
-      const head = document.createElement('div');
-      head.className = 'npc-head';
-      head.innerHTML =
-        `<h3 class="npc-name">${escapeHtml(npc.nome)} (${npc.idade} anos · ${escapeHtml(npc.faixa)})</h3>` +
-        `<span class="npc-role-badge">${escapeHtml(npc.papel)}</span>`;
+      const initials = npc.nome.slice(0, 2).toUpperCase();
+      const v = npc.vitais;
+      const pvRatio = v.pvMax > 0 ? v.pv / v.pvMax : 1;
+      const sanRatio = v.sanMax > 0 ? v.san / v.sanMax : 1;
+      const peRatio = v.peMax > 0 ? v.pe / v.peMax : 1;
 
-      const script = document.createElement('p');
-      script.className = 'npc-script';
-      script.textContent =
-        `“Eu sou ${npc.nome} e sou ${npc.funcao}. Me envolvi com o caso porque ${npc.envolvimento} e quero ${npc.objetivo}.”`;
+      card.innerHTML = `
+        <div class="npc-hud-top">
+          <div class="npc-portrait">${escapeHtml(initials)}</div>
+          <div class="npc-head-info">
+            <h3 class="npc-name">${escapeHtml(npc.nome)}</h3>
+            <div class="npc-subline">${npc.idade} anos · ${escapeHtml(npc.faixa)} · NEX ${npc.nex}%</div>
+          </div>
+          <span class="npc-role-badge">${escapeHtml(npc.papel)}</span>
+        </div>
 
-      const details = document.createElement('div');
-      details.className = 'npc-details';
-      details.innerHTML =
-        `<div><strong>Origem:</strong> ${escapeHtml(npc.origem)} (${escapeHtml(npc.pericias)})</div>` +
-        `<div><strong>Aparência:</strong> ${escapeHtml(npc.aparencias.join('; '))}</div>` +
-        `<div><strong>Personalidade:</strong> ${escapeHtml(npc.personalidades.join('; '))}</div>`;
+        <div class="npc-hud-body">
+          <div class="npc-vitals">
+            <div class="vital-row">
+              <div class="vital-head"><span class="vital-label">PV</span><span class="vital-val">${v.pv}/${v.pvMax}</span></div>
+              <div class="vital-bar"><div class="vital-fill vital-fill-pv" style="transform:scaleX(${pvRatio.toFixed(3)})"></div><div class="vital-machucado-tick"></div></div>
+            </div>
+            <div class="vital-row">
+              <div class="vital-head"><span class="vital-label">SAN</span><span class="vital-val">${v.san}/${v.sanMax}</span></div>
+              <div class="vital-bar"><div class="vital-fill vital-fill-san" style="transform:scaleX(${sanRatio.toFixed(3)})"></div></div>
+            </div>
+            <div class="vital-row">
+              <div class="vital-head"><span class="vital-label">PE</span><span class="vital-val">${v.pe}/${v.peMax}</span></div>
+              <div class="vital-bar"><div class="vital-fill vital-fill-pe" style="transform:scaleX(${peRatio.toFixed(3)})"></div></div>
+            </div>
+          </div>
+          ${renderPentagramSvg(npc.atributos, 120)}
+        </div>
 
-      card.append(head, script, details);
+        <p class="npc-script">“Eu sou ${escapeHtml(npc.nome)} e sou ${escapeHtml(npc.funcao)}. Me envolvi com o caso porque ${escapeHtml(npc.envolvimento)} e quero ${escapeHtml(npc.objetivo)}.”</p>
+
+        <div class="npc-details">
+          <div><strong>Origem:</strong> ${escapeHtml(npc.origem)} (${escapeHtml(npc.pericias)})</div>
+          <div><strong>Aparência:</strong> ${escapeHtml(npc.aparencias.join('; '))}</div>
+          <div><strong>Personalidade:</strong> ${escapeHtml(npc.personalidades.join('; '))}</div>
+        </div>
+      `;
 
       if (npc.kind === 'aliado') {
         const allyBox = document.createElement('div');
@@ -1194,6 +1509,11 @@
       `Durante a investigação, o grupo terá a ajuda de ${formatAliadoPhrase(m.aliado)} e poderá encontrar ${formatObjetoPhrase(m.objeto)}. ` +
       `Porém, em determinado momento os agentes serão surpreendidos ${m.evento ? m.evento.frasePrep : ''}.”`;
 
+    const threatLine = (role, thr) => {
+      if (!thr) return `<p class="summary-kv"><strong>${role}:</strong> Nenhuma</p>`;
+      return `<p class="summary-kv"><strong>${role}:</strong> ${escapeHtml(thr.nome)} (VD ${escapeHtml(String(thr.vdLabel || thr.vd))}, p. ${thr.pagina}) <button type="button" class="btn btn-ghost btn-sm" data-open-pinned="${role}">Abrir Ficha</button></p>`;
+    };
+
     let html = `
       <div class="summary-section">
         <h3>${escapeHtml(state.title || `Caso #${state.caseId}`)}</h3>
@@ -1212,8 +1532,8 @@
       <div class="divider"></div>
       <div class="summary-section">
         <h3>Ameaças Fixadas</h3>
-        <p class="summary-kv"><strong>Principal:</strong> ${state.pinnedThreats.principal ? escapeHtml(`${state.pinnedThreats.principal.nome} (VD ${state.pinnedThreats.principal.vdLabel || state.pinnedThreats.principal.vd}, p. ${state.pinnedThreats.principal.pagina})`) : 'Nenhuma'}</p>
-        <p class="summary-kv"><strong>Secundária:</strong> ${state.pinnedThreats.secundaria ? escapeHtml(`${state.pinnedThreats.secundaria.nome} (VD ${state.pinnedThreats.secundaria.vdLabel || state.pinnedThreats.secundaria.vd}, p. ${state.pinnedThreats.secundaria.pagina})`) : 'Nenhuma'}</p>
+        ${threatLine('Principal', state.pinnedThreats.principal)}
+        ${threatLine('Secundária', state.pinnedThreats.secundaria)}
       </div>
     `;
 
@@ -1238,6 +1558,12 @@
     }
 
     container.innerHTML = html;
+    container.querySelectorAll('[data-open-pinned]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const thr = btn.dataset.openPinned === 'Principal' ? state.pinnedThreats.principal : state.pinnedThreats.secundaria;
+        if (thr) openThreatSheet(thr);
+      });
+    });
   }
 
   function renderMissionsList() {
@@ -1400,9 +1726,7 @@
       });
       localStorage.setItem(MISSIONS_KEY, JSON.stringify(current));
       localStorage.removeItem(LEGACY_CASES_KEY);
-    } catch (_) {
-      // Ignore migration errors
-    }
+    } catch (_) {}
   }
 
   function saveDraft() {
@@ -1582,11 +1906,20 @@
 
   function showToast(msg) {
     const container = document.getElementById('toast-container');
+    while (container.children.length >= 2) {
+      container.firstElementChild.remove();
+    }
     const toast = document.createElement('div');
     toast.className = 'toast';
     toast.textContent = msg;
     container.appendChild(toast);
-    setTimeout(() => toast.remove(), 3000);
+    requestAnimationFrame(() => {
+      toast.classList.add('is-visible');
+    });
+    setTimeout(() => {
+      toast.classList.remove('is-visible');
+      setTimeout(() => toast.remove(), 220);
+    }, 3200);
   }
 
   function escapeHtml(str) {
@@ -1768,8 +2101,21 @@
       });
     });
 
-    // Keyboard shortcut 'R' on Step 1
+    // Sheet Modal
+    document.getElementById('btn-close-sheet').addEventListener('click', () => {
+      document.getElementById('sheet-modal').hidden = true;
+    });
+    document.getElementById('sheet-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'sheet-modal') document.getElementById('sheet-modal').hidden = true;
+    });
+
+    // Keyboard shortcut 'R' on Step 1 & 'Escape' to close modals
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.getElementById('tables-modal').hidden = true;
+        document.getElementById('sheet-modal').hidden = true;
+        return;
+      }
       if ((e.key !== 'r' && e.key !== 'R') || e.ctrlKey || e.metaKey || e.altKey) return;
       if (state.currentView !== 'builder' || state.currentStep !== 1) return;
       const tag = document.activeElement ? document.activeElement.tagName : '';

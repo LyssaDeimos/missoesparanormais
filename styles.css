@@ -1,24 +1,35 @@
 :root {
-  --bg: #09090D;
-  --surface: #121118;
-  --surface-elev: #191722;
-  --input-bg: #0D0C12;
-  --border: #282534;
-  --border-strong: #3B374C;
+  --bg: #07070B;
+  --surface: #100F17;
+  --surface-elev: #161520;
+  --input-bg: #0B0A10;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
 
-  --text: #F1EFEA;
+  --text: #F2EFE9;
   --text-muted: #9D97A8;
 
   --el-color: #BBA268;
   --el-glow: rgba(187, 162, 104, 0.14);
   --el-border: rgba(187, 162, 104, 0.42);
+  --sheet-accent: var(--el-color);
 
   --crimson: #B91C1C;
   --crimson-hover: #DC2626;
+  --pv-color: #DC2626;
+  --san-color: #7C3AED;
+  --pe-color: #D97706;
 
   --font-display: 'Girassol', Georgia, serif;
+  --font-title: 'Cinzel', Georgia, serif;
+  --font-ui: 'Space Grotesk', system-ui, sans-serif;
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-typewriter: 'Special Elite', 'Courier New', monospace;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -36,13 +47,24 @@ body {
   padding: 0;
   min-height: 100vh;
   background-color: var(--bg);
-  background-image: radial-gradient(ellipse 90% 420px at 50% 0%, var(--el-glow), transparent 72%);
-  background-repeat: no-repeat;
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+}
+
+.ambient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 85% 420px at 50% 0%, var(--el-glow), transparent 72%),
+    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+  background-size: 100% 100%, 44px 44px, 44px 44px;
+  transition: opacity 240ms var(--ease-out);
 }
 
 :focus-visible {
@@ -72,13 +94,13 @@ button {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(9, 9, 13, 0.92);
-  backdrop-filter: blur(10px);
+  background: rgba(7, 7, 11, 0.9);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
 }
 
 .topbar-inner {
-  max-width: 1080px;
+  max-width: 1120px;
   margin: 0 auto;
   padding: 12px 24px;
   display: flex;
@@ -98,18 +120,19 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   border: 1px solid var(--el-border);
   background: var(--el-glow);
   color: var(--el-color);
+  transition: color 200ms var(--ease-out), border-color 200ms var(--ease-out), background-color 200ms var(--ease-out);
 }
 
 .brand-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.4rem;
+  font-size: 1.45rem;
   font-weight: 400;
   letter-spacing: 0.03em;
   line-height: 1.1;
@@ -118,8 +141,10 @@ button {
 
 .brand-sub {
   margin: 2px 0 0;
-  font-size: 0.78rem;
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
   color: var(--text-muted);
+  letter-spacing: 0.04em;
 }
 
 .main-nav {
@@ -139,10 +164,11 @@ button {
   border: none;
   border-radius: var(--radius-sm);
   padding: 7px 14px;
-  font-size: 0.88rem;
+  font-family: var(--font-ui);
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--text-muted);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
 }
 
 .nav-tab:hover {
@@ -157,7 +183,7 @@ button {
 
 .nav-count {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--el-glow);
@@ -180,13 +206,17 @@ button {
   padding: 9px 16px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
-  font-size: 0.88rem;
+  font-family: var(--font-ui);
+  font-size: 0.86rem;
   font-weight: 600;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 120ms var(--ease-out);
 }
 
 .btn:active {
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 
 .btn-sm {
@@ -222,20 +252,55 @@ button {
 
 .btn-ghost:hover {
   border-color: var(--border-strong);
-  background: #211E2D;
+  background: #201E2C;
 }
 
-/* Container */
+/* Container & HUD Frames */
 .container {
-  max-width: 980px;
+  max-width: 1000px;
   margin: 0 auto;
-  padding: 28px 24px 64px;
+  padding: 28px 24px 68px;
 }
 
 .view-section {
   display: flex;
   flex-direction: column;
   gap: 24px;
+}
+
+.panel-card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 24px;
+}
+
+.hud-frame::before,
+.hud-frame::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  border-color: var(--el-color);
+  opacity: 0.65;
+}
+
+.hud-frame::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid var(--el-color);
+  border-left: 2px solid var(--el-color);
+  border-top-left-radius: var(--radius-md);
+}
+
+.hud-frame::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid var(--el-color);
+  border-right: 2px solid var(--el-color);
+  border-bottom-right-radius: var(--radius-md);
 }
 
 /* Stepper */
@@ -259,9 +324,10 @@ button {
   padding: 9px 10px;
   text-align: left;
   color: var(--text-muted);
+  font-family: var(--font-ui);
   font-size: 0.82rem;
   font-weight: 600;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out);
 }
 
 .step-pill:hover {
@@ -290,7 +356,7 @@ button {
   flex-shrink: 0;
   border-radius: 50%;
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   background: var(--input-bg);
   border: 1px solid var(--border);
 }
@@ -298,7 +364,7 @@ button {
 .step-pill.active .step-num {
   background: var(--el-color);
   border-color: var(--el-color);
-  color: #09090D;
+  color: #07070B;
 }
 
 .step-label {
@@ -307,11 +373,23 @@ button {
   white-space: nowrap;
 }
 
-/* Step Panels */
+/* Step Panels + Entry Animation */
 .step-panel {
   display: flex;
   flex-direction: column;
   gap: 22px;
+  animation: panelEnter 220ms var(--ease-out) both;
+}
+
+@keyframes panelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .step-header-row {
@@ -324,9 +402,9 @@ button {
 
 .step-heading {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.65rem;
-  font-weight: 400;
+  font-family: var(--font-title);
+  font-size: 1.55rem;
+  font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--text);
 }
@@ -342,13 +420,6 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.panel-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 24px;
 }
 
 .stack-lg {
@@ -385,11 +456,10 @@ button {
 }
 
 .case-code {
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-family: var(--font-typewriter);
+  font-size: 0.88rem;
   color: var(--text-muted);
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
 }
 
 .element-badge {
@@ -399,7 +469,7 @@ button {
   padding: 4px 12px;
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--el-color);
   background: var(--el-glow);
@@ -425,7 +495,8 @@ button {
 
 .element-motto {
   margin: 0;
-  font-size: 0.88rem;
+  font-family: var(--font-typewriter);
+  font-size: 0.86rem;
   color: var(--text-muted);
 }
 
@@ -438,6 +509,7 @@ button {
 }
 
 .picker-label {
+  font-family: var(--font-ui);
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--text-muted);
@@ -453,9 +525,11 @@ button {
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 5px 12px;
+  font-family: var(--font-ui);
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--text-muted);
+  transition: border-color 150ms var(--ease-out), color 150ms var(--ease-out), background-color 150ms var(--ease-out);
 }
 
 .el-chip:hover,
@@ -482,8 +556,8 @@ button {
 
 .story-sentence {
   margin: 0;
-  font-size: 1.15rem;
-  line-height: 1.75;
+  font-size: 1.12rem;
+  line-height: 1.8;
   max-width: 74ch;
   color: var(--text);
 }
@@ -501,10 +575,11 @@ button {
   font-weight: 600;
   color: var(--text);
   cursor: pointer;
+  transition: background-color 140ms var(--ease-out);
 }
 
 .story-token:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
 }
 
 /* 6 Pillars Grid */
@@ -522,11 +597,22 @@ button {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  transition: border-color 160ms var(--ease-out), transform 160ms var(--ease-out);
 }
 
 .pillar-card.is-locked {
   border-color: var(--el-border);
   background: linear-gradient(180deg, var(--el-glow), var(--surface) 45%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pillar-card:hover,
+  .threat-item:hover,
+  .npc-card:hover,
+  .mission-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-strong);
+  }
 }
 
 .pillar-top {
@@ -543,8 +629,9 @@ button {
 }
 
 .pillar-name {
+  font-family: var(--font-ui);
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.96rem;
   color: var(--text);
 }
 
@@ -569,9 +656,11 @@ button {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 5px 10px;
+  font-family: var(--font-ui);
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-muted);
+  transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
 }
 
 .icon-btn:hover {
@@ -582,7 +671,7 @@ button {
 .icon-btn.active {
   background: var(--el-color);
   border-color: var(--el-color);
-  color: #09090D;
+  color: #07070B;
 }
 
 .pillar-value {
@@ -658,6 +747,7 @@ button {
 }
 
 .field-label {
+  font-family: var(--font-ui);
   font-size: 0.9rem;
   font-weight: 700;
   color: var(--text);
@@ -678,6 +768,7 @@ button {
 
 .subhead h3 {
   margin: 0;
+  font-family: var(--font-ui);
   font-size: 1rem;
   font-weight: 700;
   color: var(--text);
@@ -705,6 +796,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  font-family: var(--font-ui);
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--text-muted);
@@ -734,6 +826,7 @@ button {
 }
 
 .vd-kpi span {
+  font-family: var(--font-ui);
   font-size: 0.74rem;
   color: var(--text-muted);
 }
@@ -760,10 +853,11 @@ button {
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .pinned-label {
+  font-family: var(--font-ui);
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--text-muted);
@@ -771,11 +865,17 @@ button {
 
 .pinned-body {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   font-size: 0.92rem;
   font-weight: 600;
+}
+
+.pinned-actions {
+  display: flex;
+  gap: 6px;
 }
 
 .threat-filter-bar {
@@ -800,7 +900,7 @@ button {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  max-height: 400px;
+  max-height: 440px;
   overflow-y: auto;
   padding-right: 4px;
 }
@@ -813,6 +913,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out);
 }
 
 .threat-item-top {
@@ -823,8 +924,9 @@ button {
 }
 
 .threat-name {
+  font-family: var(--font-title);
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.98rem;
   color: var(--text);
 }
 
@@ -844,26 +946,408 @@ button {
   color: var(--text-muted);
 }
 
+.threat-mini-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
 .threat-actions {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-top: 2px;
 }
 
 .threat-btn {
-  flex: 1;
+  flex: 1 1 auto;
   background: var(--surface-elev);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 6px 10px;
-  font-size: 0.78rem;
+  padding: 6px 8px;
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
   font-weight: 600;
   color: var(--text);
+  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
 }
 
 .threat-btn:hover {
   border-color: var(--el-border);
   background: var(--el-glow);
+}
+
+.threat-btn-sheet {
+  border-color: var(--el-border);
+  color: var(--el-color);
+}
+
+/* =====================================================
+   FICHAS ESTILO ORDEM PARANORMAL DO CELLBIT (HUD + PENTAGRAMA)
+   ===================================================== */
+
+/* Pentagrama de Atributos */
+.pentagram-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pentagram-svg {
+  display: block;
+  overflow: visible;
+}
+
+/* Barras Vitais Estilo Cellbit HUD */
+.vital-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vital-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.vital-label {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.vital-val {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.vital-bar {
+  position: relative;
+  height: 12px;
+  border-radius: 3px;
+  background: #07070B;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.vital-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transition: transform 240ms var(--ease-out);
+}
+
+.vital-fill-pv {
+  background: linear-gradient(90deg, #991B1B, #DC2626);
+}
+
+.vital-fill-san {
+  background: linear-gradient(90deg, #5B21B6, #8B5CF6);
+}
+
+.vital-fill-pe {
+  background: linear-gradient(90deg, #92400E, #D97706);
+}
+
+.vital-machucado-tick {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+/* Ficha de Ameaça Completa (Modal) */
+.modal-sheet {
+  max-width: 820px;
+}
+
+.sheet-modal-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sheet-modal-tag {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--sheet-accent);
+}
+
+.sheet-modal-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-right: 4px;
+}
+
+.sheet-hero {
+  display: grid;
+  grid-template-columns: 1fr 220px;
+  gap: 18px;
+  align-items: center;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--sheet-accent);
+  border-radius: var(--radius-md);
+  padding: 18px;
+}
+
+.sheet-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sheet-pill {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-elev);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+}
+
+.sheet-pill-accent {
+  color: var(--sheet-accent);
+  border-color: var(--sheet-accent);
+}
+
+.sheet-pp-alert {
+  background: rgba(124, 58, 237, 0.1);
+  border: 1px solid rgba(124, 58, 237, 0.35);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  font-size: 0.84rem;
+  margin-bottom: 12px;
+}
+
+.sheet-pp-alert strong {
+  font-family: var(--font-ui);
+  color: #C4B5FD;
+}
+
+.sheet-hp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.hp-btn {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 4px;
+  background: var(--surface-elev);
+  border: 1px solid var(--border);
+  color: var(--text);
+  transition: border-color 140ms var(--ease-out), transform 100ms var(--ease-out);
+}
+
+.hp-btn:active {
+  transform: scale(0.96);
+}
+
+.hp-btn-dmg:hover {
+  border-color: #DC2626;
+  color: #FCA5A5;
+}
+
+.hp-btn-heal:hover {
+  border-color: #10B981;
+  color: #6EE7B7;
+}
+
+.status-chip {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  margin-left: auto;
+}
+
+.status-ok {
+  background: rgba(16, 185, 129, 0.14);
+  color: #6EE7B7;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.status-machucado {
+  background: rgba(217, 119, 6, 0.18);
+  color: #FCD34D;
+  border: 1px solid rgba(217, 119, 6, 0.45);
+}
+
+.status-derrotado {
+  background: rgba(220, 38, 38, 0.2);
+  color: #FCA5A5;
+  border: 1px solid rgba(220, 38, 38, 0.45);
+}
+
+.sheet-stats-strip {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.defesa-shield {
+  background: var(--input-bg);
+  border: 1px solid var(--sheet-accent);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.defesa-shield span {
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.defesa-shield strong {
+  font-family: var(--font-title);
+  font-size: 2rem;
+  line-height: 1.1;
+  color: var(--sheet-accent);
+}
+
+.sheet-subgrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stat-cell {
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stat-cell span {
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.stat-cell strong {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: var(--text);
+}
+
+.sheet-traits-box {
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+}
+
+.sheet-actions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.action-card {
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.action-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.action-type-badge {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(220, 38, 38, 0.16);
+  border: 1px solid rgba(220, 38, 38, 0.4);
+  color: #FCA5A5;
+}
+
+.action-title {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.action-body {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.dice-roll-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(187, 162, 104, 0.16);
+  border: 1px solid rgba(187, 162, 104, 0.45);
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin: 0 2px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #FDE68A;
+  transition: background-color 140ms var(--ease-out), transform 100ms var(--ease-out);
+}
+
+.dice-roll-btn:hover {
+  background: rgba(187, 162, 104, 0.28);
+}
+
+.dice-roll-btn:active {
+  transform: scale(0.96);
 }
 
 /* Step 4: Prep & Scenes */
@@ -882,9 +1366,11 @@ button {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
 }
 
 .prep-card strong {
+  font-family: var(--font-ui);
   font-size: 0.98rem;
   color: var(--text);
 }
@@ -962,7 +1448,7 @@ button {
   color: var(--el-color);
 }
 
-/* Step 5: NPCs */
+/* Step 5: NPCs Estilo Ficha de Agente */
 .npc-toolbar {
   display: flex;
   flex-direction: column;
@@ -993,6 +1479,7 @@ button {
   border: none;
   border-radius: 4px;
   padding: 6px 12px;
+  font-family: var(--font-ui);
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--text-muted);
@@ -1017,32 +1504,63 @@ button {
 }
 
 .npc-card {
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--border);
+  border-top: 2px solid var(--el-border);
   border-radius: var(--radius-md);
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out);
 }
 
-.npc-head {
+.npc-hud-top {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
+  align-items: center;
+  gap: 14px;
+}
+
+.npc-portrait {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-title);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--el-color);
+  background: radial-gradient(circle at 35% 30%, var(--el-glow), #07070B 80%);
+  border: 2px solid var(--el-border);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.03);
+}
+
+.npc-head-info {
+  flex: 1;
+  min-width: 0;
 }
 
 .npc-name {
   margin: 0;
+  font-family: var(--font-title);
   font-size: 1.08rem;
   font-weight: 700;
   color: var(--text);
 }
 
-.npc-role-badge {
+.npc-subline {
   font-family: var(--font-mono);
   font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.npc-role-badge {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
   padding: 3px 8px;
   border-radius: var(--radius-sm);
   background: var(--el-glow);
@@ -1051,24 +1569,37 @@ button {
   white-space: nowrap;
 }
 
+.npc-hud-body {
+  display: grid;
+  grid-template-columns: 1fr 122px;
+  gap: 12px;
+  align-items: center;
+}
+
+.npc-vitals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .npc-script {
   margin: 0;
-  font-style: italic;
-  font-size: 0.9rem;
+  font-family: var(--font-typewriter);
+  font-size: 0.85rem;
   line-height: 1.55;
   color: #E2DDD4;
   background: var(--input-bg);
-  padding: 12px 14px;
+  padding: 11px 13px;
   border-radius: var(--radius-sm);
   border-left: 3px solid var(--el-color);
 }
 
 .npc-details {
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   color: var(--text-muted);
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .npc-details strong {
@@ -1086,7 +1617,7 @@ button {
 }
 
 .ally-rules {
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   color: var(--text-muted);
   line-height: 1.45;
 }
@@ -1117,9 +1648,9 @@ button {
 
 .summary-section h3 {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.2rem;
-  font-weight: 400;
+  font-family: var(--font-title);
+  font-size: 1.15rem;
+  font-weight: 600;
   color: var(--el-color);
 }
 
@@ -1172,6 +1703,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out);
 }
 
 .mission-card-top {
@@ -1219,13 +1751,13 @@ button {
   padding-top: 6px;
 }
 
-/* Modal */
+/* Modals */
 .modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(5, 5, 8, 0.8);
-  backdrop-filter: blur(4px);
+  background: rgba(4, 4, 7, 0.82);
+  backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1235,7 +1767,7 @@ button {
 .modal-dialog {
   width: 100%;
   max-width: 680px;
-  max-height: 85vh;
+  max-height: 88vh;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
@@ -1243,6 +1775,18 @@ button {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  animation: modalEnter 220ms var(--ease-out) both;
+}
+
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
 .modal-head {
@@ -1254,9 +1798,9 @@ button {
 
 .modal-head h3 {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-title);
   font-size: 1.3rem;
-  font-weight: 400;
+  font-weight: 600;
 }
 
 .modal-hint {
@@ -1276,6 +1820,7 @@ button {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 6px 11px;
+  font-family: var(--font-ui);
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--text-muted);
@@ -1319,7 +1864,7 @@ button {
   color: var(--el-color);
 }
 
-/* Empty State & Toast */
+/* Empty State & Toast (CSS transitions only) */
 .empty-state {
   grid-column: 1 / -1;
   padding: 28px 18px;
@@ -1348,9 +1893,18 @@ button {
   border-left: 3px solid var(--el-color);
   border-radius: var(--radius-sm);
   padding: 11px 16px;
+  font-family: var(--font-ui);
   font-size: 0.86rem;
   font-weight: 500;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 /* Responsive */
@@ -1370,12 +1924,16 @@ button {
   .threats-grid,
   .npc-grid,
   .missions-list,
-  .threat-subfilters {
+  .threat-subfilters,
+  .sheet-hero,
+  .sheet-stats-strip,
+  .sheet-subgrid {
     grid-template-columns: 1fr;
   }
 
   .scene-head,
-  .clue-row {
+  .clue-row,
+  .npc-hud-body {
     grid-template-columns: 1fr;
   }
 }
@@ -1399,8 +1957,20 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
+  .step-panel,
+  .modal-dialog {
+    animation: none;
+  }
+
+  .pillar-card,
+  .threat-item,
+  .npc-card,
+  .mission-card,
+  .toast,
+  .vital-fill,
+  .btn {
+    transition-property: opacity, color, border-color, background-color;
+    transform: none !important;
   }
 }
 
@@ -1411,6 +1981,7 @@ button {
     color: #111111 !important;
   }
 
+  .ambient-bg,
   .topbar,
   .stepper,
   .wizard-nav,

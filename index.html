@@ -6,10 +6,11 @@
   <title>Ordem Paranormal RPG — Gerador de Missões</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Girassol&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Girassol&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Special+Elite&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="ambient-bg" aria-hidden="true"></div>
   <header class="topbar" role="banner">
     <div class="topbar-inner">
       <div class="topbar-brand">
@@ -394,9 +395,24 @@
     </div>
   </div>
 
+  <!-- MODAL: FICHA OFICIAL DE AMEAÇA (ESTILO ORDEM PARANORMAL) -->
+  <div class="modal-backdrop" id="sheet-modal" hidden>
+    <div class="modal-dialog modal-sheet hud-frame" role="dialog" aria-modal="true" aria-labelledby="sheet-modal-title">
+      <div class="modal-head">
+        <div class="sheet-modal-head-left">
+          <span class="sheet-modal-tag" id="sheet-modal-tag">ARQUIVO DE AMEAÇA</span>
+          <h3 id="sheet-modal-title">Ficha de Ameaça</h3>
+        </div>
+        <button type="button" id="btn-close-sheet" class="btn btn-ghost btn-sm">Fechar</button>
+      </div>
+      <div class="sheet-modal-body" id="sheet-modal-body"></div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
   <script defer src="data.js"></script>
+  <script defer src="threats-sheets.js"></script>
   <script defer src="app.js"></script>
 </body>
 </html>
