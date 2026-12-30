@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ordem Paranormal RPG — Gerador de Missões</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Girassol&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="topbar-brand">
+        <span class="brand-seal" id="brand-seal" aria-hidden="true"></span>
+        <div>
+          <h1 class="brand-title">Ordem Paranormal</h1>
+          <p class="brand-sub">Gerador de Missões · Livro v1.3</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Navegação principal">
+        <button type="button" class="nav-tab active" data-view="builder">Criar Missão</button>
+        <button type="button" class="nav-tab" data-view="missions">
+          Missões <span class="nav-count" id="missions-count">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button type="button" id="btn-save-top" class="btn btn-primary">Salvar Missão</button>
+        <button type="button" id="btn-fresh-mission" class="btn btn-ghost">Nova Missão</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VIEW 1: WIZARD PASSO A PASSO -->
+    <section id="view-builder" class="view-section active" aria-label="Criador de Missão Passo a Passo">
+      <nav class="stepper" aria-label="Etapas da criação de missão">
+        <button type="button" class="step-pill active" data-step="1">
+          <span class="step-num">1</span>
+          <span class="step-label">Estrutura</span>
+        </button>
+        <button type="button" class="step-pill" data-step="2">
+          <span class="step-num">2</span>
+          <span class="step-label">História &amp; Briefing</span>
+        </button>
+        <button type="button" class="step-pill" data-step="3">
+          <span class="step-num">3</span>
+          <span class="step-label">Ameaças &amp; VD</span>
+        </button>
+        <button type="button" class="step-pill" data-step="4">
+          <span class="step-num">4</span>
+          <span class="step-label">Cenas &amp; Pistas</span>
+        </button>
+        <button type="button" class="step-pill" data-step="5">
+          <span class="step-num">5</span>
+          <span class="step-label">NPCs &amp; Aliado</span>
+        </button>
+        <button type="button" class="step-pill" data-step="6">
+          <span class="step-num">6</span>
+          <span class="step-label">Dossiê &amp; Salvar</span>
+        </button>
+      </nav>
+
+      <!-- PASSO 1: ESTRUTURA -->
+      <section class="step-panel active" id="step-1" aria-labelledby="step1-title">
+        <div class="panel-card case-banner">
+          <div class="case-banner-top">
+            <span class="case-code" id="case-id">CASO #OR-0000</span>
+            <div class="element-badge" id="active-element-badge"></div>
+          </div>
+          <input
+            type="text"
+            id="mission-title"
+            class="mission-title-input"
+            aria-label="Título da Missão"
+            placeholder="Nome do Caso..."
+          >
+          <p class="element-motto" id="active-element-motto"></p>
+
+          <div class="element-picker" role="group" aria-label="Tema do Elemento">
+            <span class="picker-label">Elemento:</span>
+            <button type="button" class="el-chip active" data-el="auto">Automático</button>
+            <button type="button" class="el-chip" data-el="sangue">Sangue</button>
+            <button type="button" class="el-chip" data-el="morte">Morte</button>
+            <button type="button" class="el-chip" data-el="conhecimento">Conhecimento</button>
+            <button type="button" class="el-chip" data-el="energia">Energia</button>
+            <button type="button" class="el-chip" data-el="medo">Medo</button>
+          </div>
+        </div>
+
+        <div class="step-header-row">
+          <div>
+            <h2 id="step1-title" class="step-heading">Passo 1 — Estrutura de História</h2>
+            <p class="step-desc">Livro de Regras pp. 155–157. Role os 6 dados (1d8, 1d10, 1d20, 1d4, 1d6, 1d12) ou clique nos trechos destacados para ajustar.</p>
+          </div>
+          <div class="step-tools">
+            <button type="button" id="btn-open-tables" class="btn btn-ghost">Consultar Tabelas</button>
+            <button type="button" id="btn-roll-all" class="btn btn-primary" title="Atalho: R">Rolar Tudo (R)</button>
+          </div>
+        </div>
+
+        <div class="story-card">
+          <p class="story-sentence" id="story-sentence"></p>
+        </div>
+
+        <div class="pillars-grid" id="pillars-grid"></div>
+      </section>
+
+      <!-- PASSO 2: HISTÓRIA & BRIEFING -->
+      <section class="step-panel" id="step-2" hidden aria-labelledby="step2-title">
+        <div class="step-header-row">
+          <div>
+            <h2 id="step2-title" class="step-heading">Passo 2 — Caminho Reverso &amp; Briefing</h2>
+            <p class="step-desc">Livro de Regras pp. 154–155. Comece pelo fim da investigação, defina a premissa e prepare um briefing curto com uma pista inicial concreta.</p>
+          </div>
+        </div>
+
+        <div class="panel-card stack-lg">
+          <div class="grid-2">
+            <label class="field-block">
+              <span class="field-label">1. O Fim da História</span>
+              <span class="field-hint">Como essa investigação vai terminar? (Ex: enfrentar a criatura, impedir um ritual…)</span>
+              <textarea id="fim-input" rows="3" placeholder="Os agentes enfrentarão..."></textarea>
+            </label>
+            <label class="field-block">
+              <span class="field-label">2. A Premissa</span>
+              <span class="field-hint">Por que isso está acontecendo? Qual o objetivo do antagonista?</span>
+              <textarea id="premissa-input" rows="3" placeholder="O evento começou quando..."></textarea>
+            </label>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="subhead">
+            <h3>3. Perguntas para amarrar a trama (de trás para frente)</h3>
+            <button type="button" id="btn-refresh-questions" class="btn btn-ghost btn-sm">Atualizar perguntas</button>
+          </div>
+          <ul class="questions-list" id="questions-list"></ul>
+
+          <label class="field-block">
+            <span class="field-label">Anotações do Mestre</span>
+            <textarea id="master-notes-input" rows="3" placeholder="Respostas às perguntas acima, segredos ocultos e conexões entre as pistas..."></textarea>
+          </label>
+
+          <div class="divider"></div>
+
+          <div class="grid-2">
+            <label class="field-block">
+              <span class="field-label">4. Briefing da Ordo Realitas</span>
+              <span class="field-hint">Seja breve e coloque os agentes para investigar o quanto antes (p. 155).</span>
+              <textarea id="briefing-input" rows="3" placeholder="Como a Ordem soube do caso e o que passou aos agentes..."></textarea>
+            </label>
+            <label class="field-block">
+              <span class="field-label">5. Pista Inicial</span>
+              <span class="field-hint">O ponto de partida que os agentes recebem logo no início.</span>
+              <textarea id="pista-inicial-input" rows="3" placeholder="Ex: lista de desaparecidos, endereço da ocorrência, objeto encontrado..."></textarea>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- PASSO 3: AMEAÇAS & VD -->
+      <section class="step-panel" id="step-3" hidden aria-labelledby="step3-title">
+        <div class="step-header-row">
+          <div>
+            <h2 id="step3-title" class="step-heading">Passo 3 — Ameaças &amp; Valor de Desafio</h2>
+            <p class="step-desc">Capítulo 7 (p. 177). Some o NEX de todos os agentes para definir o VD equilibrado do combate.</p>
+          </div>
+        </div>
+
+        <div class="panel-card stack-lg">
+          <div class="vd-calc-row">
+            <label class="field-inline">
+              <span>Agentes no Grupo</span>
+              <input id="party-size" type="number" min="1" max="8" value="4">
+            </label>
+            <label class="field-inline">
+              <span>NEX Médio</span>
+              <select id="party-nex">
+                <option value="0">0%</option>
+                <option value="5">5%</option>
+                <option value="10">10%</option>
+                <option value="15" selected>15%</option>
+                <option value="20">20%</option>
+                <option value="25">25%</option>
+                <option value="30">30%</option>
+                <option value="35">35%</option>
+                <option value="40">40%</option>
+                <option value="45">45%</option>
+                <option value="50">50%</option>
+                <option value="55">55%</option>
+                <option value="60">60%</option>
+                <option value="65">65%</option>
+                <option value="70">70%</option>
+                <option value="75">75%</option>
+                <option value="80">80%</option>
+                <option value="85">85%</option>
+                <option value="90">90%</option>
+                <option value="95">95%</option>
+                <option value="99">99%</option>
+              </select>
+            </label>
+            <div class="vd-kpis">
+              <div class="vd-kpi">
+                <span>Fácil (0,5×)</span>
+                <strong id="vd-easy">30</strong>
+              </div>
+              <div class="vd-kpi vd-kpi-main">
+                <span>Equilibrado (1×)</span>
+                <strong id="vd-balanced">60</strong>
+              </div>
+              <div class="vd-kpi">
+                <span>Difícil (1,5×)</span>
+                <strong id="vd-hard">90</strong>
+              </div>
+              <div class="vd-kpi">
+                <span>Veteranos (2×)</span>
+                <strong id="vd-vet">120</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="pinned-box">
+              <span class="pinned-label">Ameaça Principal</span>
+              <div class="pinned-body" id="pinned-principal-content">Nenhuma selecionada</div>
+            </div>
+            <div class="pinned-box">
+              <span class="pinned-label">Ameaça Secundária</span>
+              <div class="pinned-body" id="pinned-secundaria-content">Nenhuma selecionada</div>
+            </div>
+          </div>
+
+          <div class="threat-filter-bar">
+            <div class="threat-el-pills" id="threat-el-pills" role="group" aria-label="Filtrar ameaças por elemento">
+              <button type="button" class="el-filter active" data-threat-el="all">Todos</button>
+              <button type="button" class="el-filter" data-threat-el="sangue">Sangue</button>
+              <button type="button" class="el-filter" data-threat-el="morte">Morte</button>
+              <button type="button" class="el-filter" data-threat-el="conhecimento">Conhecimento</button>
+              <button type="button" class="el-filter" data-threat-el="energia">Energia</button>
+              <button type="button" class="el-filter" data-threat-el="medo">Medo</button>
+              <button type="button" class="el-filter" data-threat-el="realidade">Realidade</button>
+            </div>
+            <div class="threat-subfilters">
+              <select id="filter-threat-diff" aria-label="Dificuldade">
+                <option value="all">Todas as Dificuldades</option>
+                <option value="easy">Fácil (até 0,75× NEX)</option>
+                <option value="balanced" selected>Equilibrado (0,75×–1,25× NEX)</option>
+                <option value="hard">Difícil (1,25×–2× NEX)</option>
+              </select>
+              <input type="search" id="filter-threat-search" placeholder="Buscar criatura ou categoria...">
+            </div>
+          </div>
+
+          <div class="threats-grid" id="threats-list"></div>
+        </div>
+      </section>
+
+      <!-- PASSO 4: CENAS & PISTAS -->
+      <section class="step-panel" id="step-4" hidden aria-labelledby="step4-title">
+        <div class="step-header-row">
+          <div>
+            <h2 id="step4-title" class="step-heading">Passo 4 — Otimizando a Preparação: Cenas &amp; Pistas</h2>
+            <p class="step-desc">Livro de Regras pp. 80–81 e 158–159. Escolha o tempo disponível, defina a urgência em rodadas (Tabela 4.3) e organize as pistas por DT.</p>
+          </div>
+        </div>
+
+        <div class="prep-cards" id="prep-cards">
+          <button type="button" class="prep-card active" data-prep-mode="nenhum">
+            <strong>Nenhum Tempo</strong>
+            <span>10–15 min</span>
+            <p>1 a 2 cenas diretas com 3 pistas cada (DT 15, 20 e 25).</p>
+          </button>
+          <button type="button" class="prep-card" data-prep-mode="pouco">
+            <strong>Pouco Tempo</strong>
+            <span>até 1 hora</span>
+            <p>2–3 locais principais + 2–3 secundários com descrição e pistas.</p>
+          </button>
+          <button type="button" class="prep-card" data-prep-mode="bastante">
+            <strong>Bastante Tempo</strong>
+            <span>+ de 1 hora</span>
+            <p>Mistério completo com pistas falsas, reviravoltas e clímax.</p>
+          </button>
+        </div>
+
+        <div class="scenes-toolbar">
+          <button type="button" id="btn-apply-template" class="btn btn-ghost">Gerar modelo de cenas</button>
+          <button type="button" id="btn-add-scene" class="btn btn-primary">+ Adicionar Cena</button>
+        </div>
+
+        <div class="scenes-list" id="scenes-list"></div>
+      </section>
+
+      <!-- PASSO 5: NPCS & ALIADO -->
+      <section class="step-panel" id="step-5" hidden aria-labelledby="step5-title">
+        <div class="step-header-row">
+          <div>
+            <h2 id="step5-title" class="step-heading">Passo 5 — Gerador de NPCs &amp; Aliado</h2>
+            <p class="step-desc">Livro de Regras pp. 163–165 e 171. Gere figurantes, o Sujeito, o Aliado (com bônus e habilidade de 1 PE) ou NPCs de Destaque.</p>
+          </div>
+        </div>
+
+        <div class="panel-card npc-toolbar">
+          <div class="gender-row">
+            <span>Gênero dos nomes (Tabela 6.1):</span>
+            <div class="segmented" role="group" aria-label="Gênero dos NPCs">
+              <button type="button" class="seg-btn active" data-gender="random">Aleatório</button>
+              <button type="button" class="seg-btn" data-gender="f">Feminino</button>
+              <button type="button" class="seg-btn" data-gender="m">Masculino</button>
+            </div>
+          </div>
+          <div class="npc-btn-row">
+            <button type="button" id="btn-gen-sujeito" class="btn btn-accent">Gerar Sujeito (NPC)</button>
+            <button type="button" id="btn-gen-aliado" class="btn btn-accent">Gerar Aliado (NPC)</button>
+            <button type="button" id="btn-gen-figurante" class="btn btn-ghost">Gerar Figurante</button>
+            <button type="button" id="btn-gen-destaque" class="btn btn-ghost">NPC de Destaque (3 traços)</button>
+          </div>
+        </div>
+
+        <div class="npc-grid" id="npc-list"></div>
+      </section>
+
+      <!-- PASSO 6: DOSSIÊ FINAL & SALVAR -->
+      <section class="step-panel" id="step-6" hidden aria-labelledby="step6-title">
+        <div class="step-header-row">
+          <div>
+            <h2 id="step6-title" class="step-heading">Passo 6 — Dossiê da Missão &amp; Arquivamento</h2>
+            <p class="step-desc">Revise o caso completo antes de salvar na sua lista de Missões ou exportar para a sessão.</p>
+          </div>
+          <div class="step-tools">
+            <button type="button" id="btn-copy-md" class="btn btn-ghost">Copiar Markdown</button>
+            <button type="button" id="btn-print" class="btn btn-ghost">Imprimir / PDF</button>
+            <button type="button" id="btn-save-final" class="btn btn-primary">Salvar em Missões</button>
+          </div>
+        </div>
+
+        <div class="panel-card dossier-summary" id="dossier-summary"></div>
+      </section>
+
+      <!-- NAVEGAÇÃO INFERIOR DO WIZARD -->
+      <footer class="wizard-nav">
+        <button type="button" id="btn-prev-step" class="btn btn-ghost">← Passo Anterior</button>
+        <span class="wizard-progress" id="wizard-progress">Passo 1 de 6</span>
+        <button type="button" id="btn-next-step" class="btn btn-primary">Próximo Passo →</button>
+      </footer>
+    </section>
+
+    <!-- VIEW 2: LISTA "MISSÕES" -->
+    <section id="view-missions" class="view-section" hidden aria-label="Lista de Missões Salvas">
+      <div class="step-header-row">
+        <div>
+          <h2 class="step-heading">Missões Salvas</h2>
+          <p class="step-desc">Seu arquivo local da Ordo Realitas. Abra qualquer missão para editar, copiar em Markdown ou levar para a mesa.</p>
+        </div>
+        <button type="button" id="btn-new-from-list" class="btn btn-primary">+ Nova Missão</button>
+      </div>
+
+      <div class="panel-card missions-filter-bar">
+        <input type="search" id="missions-search" placeholder="Buscar missão por título, caso ou elemento...">
+        <div class="threat-el-pills" id="missions-el-filter" role="group" aria-label="Filtrar missões por elemento">
+          <button type="button" class="el-filter active" data-mission-el="all">Todas</button>
+          <button type="button" class="el-filter" data-mission-el="sangue">Sangue</button>
+          <button type="button" class="el-filter" data-mission-el="morte">Morte</button>
+          <button type="button" class="el-filter" data-mission-el="conhecimento">Conhecimento</button>
+          <button type="button" class="el-filter" data-mission-el="energia">Energia</button>
+          <button type="button" class="el-filter" data-mission-el="medo">Medo</button>
+        </div>
+      </div>
+
+      <div class="missions-list" id="missions-list"></div>
+    </section>
+  </main>
+
+  <!-- MODAL: TABELAS DO LIVRO (pp. 156-157) -->
+  <div class="modal-backdrop" id="tables-modal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h3 id="modal-title">Tabelas Oficiais do Gerador (pp. 156–157)</h3>
+        <button type="button" id="btn-close-tables" class="btn btn-ghost btn-sm">Fechar</button>
+      </div>
+      <div class="table-selector" id="modal-table-tabs">
+        <button type="button" class="tbl-pill active" data-table="sujeito">Sujeito (1d8)</button>
+        <button type="button" class="tbl-pill" data-table="acao">Ação (1d10)</button>
+        <button type="button" class="tbl-pill" data-table="local">Local (1d20)</button>
+        <button type="button" class="tbl-pill" data-table="aliado">Aliado (1d4)</button>
+        <button type="button" class="tbl-pill" data-table="objeto">Objeto (1d6)</button>
+        <button type="button" class="tbl-pill" data-table="evento">Evento (1d12)</button>
+      </div>
+      <p class="modal-hint">Clique em qualquer linha para aplicar diretamente ao Passo 1.</p>
+      <div class="table-browser" id="table-browser"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script defer src="data.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>
