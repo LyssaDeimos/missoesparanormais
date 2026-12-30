@@ -887,7 +887,33 @@
     },
     "pericias": "ATLETISMO 4d20+15",
     "deslocamento": "12m | 8□",
-    "acoes": []
+    "acoes": [
+      {
+        "tipo": "PADRÃO",
+        "titulo": "AGREDIR",
+        "detalhes": "GARRA DA MORTE Corpo a corpo x2 TESTE 4d20+25 | DANO 4d10+20 Morte"
+      },
+      {
+        "tipo": "REAÇÃO",
+        "titulo": "PANCADA PODEROSA",
+        "detalhes": "Quando desfere um acerto crítico com sua garra da Morte, o carniçal pode empurrar seu alvo 6m em qualquer direção. Se colidir com um objeto resistente, como uma parede ou um carro, a vítima sofre 4d6 pontos de dano de impacto. Se o objeto for outro ser,…"
+      },
+      {
+        "tipo": "MOVIMENTO",
+        "titulo": "COMANDO",
+        "detalhes": "1d20 carniçal dá um comando para um ser em alcance curto, que deve obedecer da forma mais eficiente possível (Vontade DT 29 evita). Em termos de regras, isso gera um dos efeitos básicos do ritual Perturbação (página 137)."
+      },
+      {
+        "tipo": "PADRÃO",
+        "titulo": "HIPNOSE",
+        "detalhes": "1d20 carniçal domina a mente de um ser em alcance curto (Vontade DT 29 evita). A vítima fica sob controle telepático total do carniçal, e fará tudo que ele mandar, exceto tirar sua própria vida — em termos de jogo, fica sob controle do mestre. No final de…"
+      },
+      {
+        "tipo": "COMPLETA",
+        "titulo": "REANIMAR CORPOS",
+        "detalhes": "Uma vez por cena, o carniçal usa a Morte para fazer com que até 2d4+2 corpos em alcance médio sejam reanimados. Os reanimados agem de maneira violenta e bestial, atacando o ser mais próximo até serem destruídos. Use a ficha do esqueleto de Lodo para esses…"
+      }
+    ]
   },
   "Múmia Xipófaga": {
     "tipoTamanho": "CRIATURA · MÉDIO",
