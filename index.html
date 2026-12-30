@@ -40,6 +40,7 @@
     </div>
 
     <div class="hud-corner-actions">
+      <button type="button" class="btn btn-sm" id="btn-import-md-top">Importar .md</button>
       <button type="button" class="btn btn-sm" id="btn-open-missions">
         Missões <span class="nav-count" id="missions-count">0</span>
       </button>
@@ -69,6 +70,7 @@
       <div class="holo-menu-footer">
         <button type="button" class="btn btn-sm" id="btn-menu-missions">Abrir Missões</button>
         <button type="button" class="btn btn-sm" id="btn-menu-tables">Tabelas do Livro</button>
+        <button type="button" class="btn btn-sm" id="btn-menu-import">Importar .md</button>
         <button type="button" class="btn btn-sm btn-primary" id="btn-menu-new">+ Nova Missão</button>
       </div>
     </div>
@@ -86,6 +88,7 @@
     <div class="drawer-body">
       <div class="drawer-toolbar">
         <button type="button" class="btn btn-primary btn-sm" id="btn-new-from-drawer">+ Nova Missão</button>
+        <button type="button" class="btn btn-sm" id="btn-import-md-drawer">Importar .md</button>
         <input type="search" id="missions-search" placeholder="Buscar por título, caso ou elemento...">
       </div>
       <div class="missions-el-pills" id="missions-el-filter" role="group" aria-label="Filtrar missões por elemento">
@@ -136,6 +139,63 @@
     <button type="button" class="theme-gear-btn" id="btn-theme-toggle" aria-label="Mudar Elemento" aria-expanded="false" aria-controls="theme-tray" title="Mudar Elemento">
       <span id="theme-dock-icon" aria-hidden="true"></span>
     </button>
+  </div>
+
+  <input type="file" id="md-file-input" accept=".md,.markdown,.txt" hidden>
+
+  <!-- Indicador de IA em Background -->
+  <div class="ai-bg-indicator no-print" id="ai-bg-indicator" hidden aria-live="polite">
+    <img class="ai-bg-sigil" src="favicon-32x32.png" alt="">
+    <span id="ai-bg-status-text">IA da Ordo Realitas analisando arquivo...</span>
+  </div>
+
+  <!-- Pop-up Modal de Revisão e Prompt da IA -->
+  <div class="ai-modal-backdrop no-print" id="ai-modal-backdrop" hidden>
+    <section class="ai-modal" id="ai-import-modal" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
+      <header class="ai-modal-head">
+        <div>
+          <span class="drawer-eyebrow">ANÁLISE ARQUIVAL · IA ORDO REALITAS</span>
+          <h3 id="ai-modal-title">Revisão de Importação</h3>
+          <p class="ai-modal-sub" id="ai-modal-subtitle"></p>
+        </div>
+        <div class="ai-modal-head-actions">
+          <button type="button" class="btn-ghost-link" id="btn-toggle-ai-key">Chave IA</button>
+          <button type="button" class="holo-menu-close" id="btn-ai-close" aria-label="Fechar janela">&times;</button>
+        </div>
+      </header>
+
+      <div class="ai-key-box" id="ai-key-box" hidden>
+        <label class="field-label-book" for="ai-key-input">Chave Google Gemini (opcional — sobrescreve a chave padrão no navegador):</label>
+        <div class="ai-key-row">
+          <input type="password" id="ai-key-input" class="book-input" placeholder="Cole sua chave Gemini ou deixe em branco para usar a padrão">
+          <button type="button" class="btn btn-sm btn-primary" id="btn-save-ai-key">Salvar Chave</button>
+          <button type="button" class="btn btn-sm" id="btn-reset-ai-key">Usar Padrão</button>
+        </div>
+      </div>
+
+      <div class="ai-modal-body">
+        <div class="ai-mapped-grid" id="ai-mapped-summary"></div>
+        <div class="ai-issues-list" id="ai-issues-container"></div>
+
+        <div class="ai-prompt-section" id="ai-prompt-section">
+          <label class="field-label-book" for="ai-user-prompt">Como devemos proceder com os pontos acima?</label>
+          <div class="ai-quick-chips">
+            <button type="button" class="ai-quick-chip" data-ai-quick="Completar tudo que falta mantendo o tom e as informações do arquivo.">Completar tudo que falta mantendo o tom do arquivo</button>
+            <button type="button" class="ai-quick-chip" data-ai-quick="Ajustar ameaças/VD para equilibrar com o NEX do grupo.">Ajustar ameaças/VD para equilibrar com o NEX do grupo</button>
+            <button type="button" class="ai-quick-chip" data-ai-quick="Criar fichas completas para os NPCs e Aliado citados.">Criar fichas completas para os NPCs e Aliado citados</button>
+          </div>
+          <textarea id="ai-user-prompt" class="book-textarea" rows="3" placeholder="Ex: Invente o briefing e a pista inicial no clima de Conhecimento, adicione um aliado Acólito e mantenha a criatura mesmo com VD alto..."></textarea>
+        </div>
+      </div>
+
+      <footer class="ai-modal-footer">
+        <button type="button" class="btn btn-sm" id="btn-ai-cancel">Cancelar</button>
+        <div class="ai-modal-footer-right">
+          <button type="button" class="btn btn-sm" id="btn-ai-accept-as-is">Importar Assim Mesmo</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-ai-resolve">Aplicar Instruções com IA</button>
+        </div>
+      </footer>
+    </section>
   </div>
 
   <div class="toast-container" id="toast-container" aria-live="polite"></div>

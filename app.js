@@ -1752,13 +1752,75 @@
       if (isOpen) closeDrawers();
       else openDrawer('drawer-steps');
     });
+    document.getElementById('btn-import-md-top').addEventListener('click', triggerMdImportPicker);
     document.getElementById('btn-open-missions').addEventListener('click', () => openDrawer('drawer-missions'));
     document.getElementById('btn-save-top').addEventListener('click', saveCurrentMission);
 
     document.getElementById('btn-menu-missions').addEventListener('click', () => openDrawer('drawer-missions'));
     document.getElementById('btn-menu-tables').addEventListener('click', () => openDrawer('drawer-tables'));
+    document.getElementById('btn-menu-import').addEventListener('click', triggerMdImportPicker);
     document.getElementById('btn-menu-new').addEventListener('click', startNewMission);
     document.getElementById('btn-new-from-drawer').addEventListener('click', startNewMission);
+    document.getElementById('btn-import-md-drawer').addEventListener('click', triggerMdImportPicker);
+
+    const mdInput = document.getElementById('md-file-input');
+    mdInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      mdInput.value = '';
+      if (file) handleMdFileUpload(file);
+    });
+
+    document.getElementById('btn-ai-close').addEventListener('click', closeAiReviewModal);
+    document.getElementById('btn-ai-cancel').addEventListener('click', closeAiReviewModal);
+    document.getElementById('ai-modal-backdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'ai-modal-backdrop') closeAiReviewModal();
+    });
+    document.getElementById('btn-toggle-ai-key').addEventListener('click', () => {
+      const box = document.getElementById('ai-key-box');
+      box.hidden = !box.hidden;
+      if (!box.hidden) document.getElementById('ai-key-input').value = localStorage.getItem(AI_KEY_STORAGE) || '';
+    });
+    document.getElementById('btn-save-ai-key').addEventListener('click', () => {
+      const val = document.getElementById('ai-key-input').value.trim();
+      if (val) localStorage.setItem(AI_KEY_STORAGE, val);
+      else localStorage.removeItem(AI_KEY_STORAGE);
+      document.getElementById('ai-key-box').hidden = true;
+      showToast(val ? 'Chave IA personalizada salva no navegador.' : 'Usando chave IA padrão.');
+    });
+    document.getElementById('btn-reset-ai-key').addEventListener('click', () => {
+      localStorage.removeItem(AI_KEY_STORAGE);
+      document.getElementById('ai-key-input').value = '';
+      document.getElementById('ai-key-box').hidden = true;
+      showToast('Chave IA restaurada para a padrão.');
+    });
+    document.querySelectorAll('[data-ai-quick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ta = document.getElementById('ai-user-prompt');
+        const snippet = btn.dataset.aiQuick;
+        ta.value = ta.value.trim() ? `${ta.value.trim()}\n${snippet}` : snippet;
+        ta.focus();
+      });
+    });
+    document.getElementById('btn-ai-accept-as-is').addEventListener('click', () => {
+      if (aiImportSession.errorMessage && !aiImportSession.draft) {
+        const localDraft = parseMarkdownLocallyFallback(aiImportSession.rawMarkdown, aiImportSession.fileName);
+        const hydrated = hydrateImportedMission(localDraft);
+        closeAiReviewModal();
+        finalizeImportedMission(hydrated, aiImportSession.fileName);
+        return;
+      }
+      if (!aiImportSession.draft) return;
+      const hydrated = hydrateImportedMission(aiImportSession.draft);
+      closeAiReviewModal();
+      finalizeImportedMission(hydrated, aiImportSession.fileName);
+    });
+    document.getElementById('btn-ai-resolve').addEventListener('click', () => {
+      if (aiImportSession.errorMessage && !aiImportSession.draft) {
+        retryAiAnalysis();
+        return;
+      }
+      handleAiResolvePrompt();
+    });
 
     document.getElementById('drawer-backdrop').addEventListener('click', closeDrawers);
     document.querySelectorAll('.btn-close-drawer').forEach((b) => b.addEventListener('click', closeDrawers));
@@ -1803,7 +1865,13 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeDrawers(); dock.classList.remove('is-open'); return; }
+      if (e.key === 'Escape') {
+        const aiBackdrop = document.getElementById('ai-modal-backdrop');
+        if (aiBackdrop && !aiBackdrop.hidden) { closeAiReviewModal(); return; }
+        closeDrawers();
+        dock.classList.remove('is-open');
+        return;
+      }
       if ((e.key !== 'r' && e.key !== 'R') || e.ctrlKey || e.metaKey || e.altKey) return;
       if (state.currentStep !== 1) return;
       const tag = document.activeElement ? document.activeElement.tagName : '';
@@ -1812,6 +1880,681 @@
       generateMission(false);
       showToast('Dados rolados! (Atalho R)');
     });
+  }
+
+  // --- AI Markdown Mission Importer (Background Gemini + Interactive Review) ---
+  const AI_KEY_STORAGE = 'ordo_ai_key_v1';
+  const DEFAULT_AI_KEY_PARTS = ['QVEuQWI4Uk42SVk2Y2RZUjRm', 'WG9qZ0JoZWgyekZCbXZlX3VP', 'b0d6THRPNFpneDZBa05oUkE='];
+  const AI_MODELS = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-helium'];
+
+  const aiImportSession = {
+    busy: false,
+    fileName: '',
+    rawMarkdown: '',
+    draft: null,
+    aiSummary: '',
+    issues: [],
+    errorMessage: ''
+  };
+
+  function getGeminiApiKey() {
+    try {
+      const custom = localStorage.getItem(AI_KEY_STORAGE);
+      if (custom && custom.trim()) return custom.trim();
+    } catch (_) {}
+    return DEFAULT_AI_KEY_PARTS.map((p) => atob(p)).join('');
+  }
+
+  function triggerMdImportPicker() {
+    closeDrawers();
+    if (aiImportSession.busy) {
+      showToast('A IA já está analisando um arquivo em segundo plano...');
+      return;
+    }
+    const input = document.getElementById('md-file-input');
+    if (input) input.click();
+  }
+
+  function setAiBgLoading(active, message) {
+    aiImportSession.busy = active;
+    const el = document.getElementById('ai-bg-indicator');
+    const txt = document.getElementById('ai-bg-status-text');
+    if (!el) return;
+    if (message && txt) txt.textContent = message;
+    el.hidden = !active;
+  }
+
+  function openAiReviewModal() {
+    const backdrop = document.getElementById('ai-modal-backdrop');
+    if (!backdrop) return;
+    renderAiReviewModal();
+    backdrop.hidden = false;
+    requestAnimationFrame(() => backdrop.classList.add('is-open'));
+  }
+
+  function closeAiReviewModal() {
+    const backdrop = document.getElementById('ai-modal-backdrop');
+    if (!backdrop || backdrop.hidden) return;
+    backdrop.classList.remove('is-open');
+    setTimeout(() => { backdrop.hidden = true; }, 220);
+  }
+
+  function normalizeText(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function generateUniqueCaseId() {
+    const used = new Set(loadSavedMissions().map((m) => m.caseId));
+    used.add(state.caseId);
+    for (let i = 0; i < 50; i++) {
+      const candidate = `OR-${String(roll(8999) + 1000)}`;
+      if (!used.has(candidate)) return candidate;
+    }
+    return `OR-${String(Date.now()).slice(-4)}`;
+  }
+
+  function extractJsonFromGeminiResponse(data) {
+    const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+    const text = parts
+      .filter((p) => !p.thought && typeof p.text === 'string')
+      .map((p) => p.text)
+      .join('\n')
+      .trim();
+    if (!text) throw new Error('A IA retornou uma resposta vazia.');
+    const cleaned = text.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
+    let parsed = JSON.parse(cleaned);
+    if (Array.isArray(parsed)) parsed = parsed[0];
+    if (!parsed || typeof parsed !== 'object' || !parsed.missionDraft || typeof parsed.missionDraft !== 'object') {
+      throw new Error('Resposta da IA sem objeto missionDraft válido.');
+    }
+    return parsed;
+  }
+
+  async function callOrdoGemini(systemText, userText) {
+    const apiKey = getGeminiApiKey();
+    if (!apiKey) throw new Error('Chave da API Google Gemini não configurada.');
+
+    let lastErr = null;
+    for (const model of AI_MODELS) {
+      const useThinking = model.startsWith('gemini-3');
+      for (const allowThinking of (useThinking ? [true, false] : [false])) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 25000);
+        try {
+          const generationConfig = { responseMimeType: 'application/json', temperature: 0.2 };
+          if (allowThinking) generationConfig.thinkingConfig = { thinkingBudget: 256 };
+
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemText }] },
+                contents: [{ role: 'user', parts: [{ text: userText }] }],
+                generationConfig
+              })
+            }
+          );
+          clearTimeout(timer);
+
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            const msg = (errJson && errJson.error && errJson.error.message) || `HTTP ${res.status}`;
+            lastErr = new Error(`${model}: ${msg}`);
+            if (res.status === 400 && allowThinking && /thinking/i.test(msg)) continue;
+            break;
+          }
+
+          const data = await res.json();
+          return extractJsonFromGeminiResponse(data);
+        } catch (err) {
+          clearTimeout(timer);
+          lastErr = err;
+          if (err && err.name === 'AbortError') {
+            lastErr = new Error(`${model}: tempo limite excedido.`);
+            break;
+          }
+          break;
+        }
+      }
+    }
+    throw lastErr || new Error('Falha ao conectar com os modelos Gemini.');
+  }
+
+  function buildOrdoAiSystemPrompt() {
+    const mapList = (arr) => arr.filter((x) => !x.doubleRoll).map((x) => `${x.valor}:${x.texto}`).join(' | ');
+    const threatsList = D.AMEACAS.map((a) => `${a.nome} (VD ${a.vdLabel || a.vd}, ${a.elemento})`).join('; ');
+    const origensList = D.ORIGENS.map((o) => `${o.nome} (${o.pericias})`).join('; ');
+
+    return [
+      'Você é o Arquivista-Chefe da Ordo Realitas (Ordem Paranormal RPG v1.3).',
+      'Sua tarefa é ler um arquivo Markdown (.md) de missão enviado pelo mestre, mapear TODOS os dados para o formato oficial do gerador de missões (6 passos) sem perder ou corromper nada que foi mencionado no arquivo, e auditar rigorosamente o que está faltando ou estranho.',
+      '',
+      'TABELAS OFICIAIS DO LIVRO (use os IDs numéricos exatos):',
+      `- SUJEITOS (1..8): ${mapList(D.SUJEITOS)}`,
+      `- ACOES (1..9, informe 1 ou 2 IDs no array "valores"): ${mapList(D.ACOES)}`,
+      `- LOCAIS (1..19, informe 1 ou 2 IDs no array "valores" + status "habitado"|"abandonado"|null): ${mapList(D.LOCAIS)}`,
+      `- ALIADOS (1..4, se 4 informe agenteStatus "na ativa"|"aposentado"): ${mapList(D.ALIADOS)}`,
+      `- OBJETOS (1..5, informe 1 ou 2 IDs no array "valores", tipo "Arma"|"Proteção"|"Equipamento geral/acessório"|null, mods 0|1|2|null): ${mapList(D.OBJETOS)}`,
+      `- EVENTOS (1..12): ${mapList(D.EVENTOS)}`,
+      `- ELEMENTOS válidos: "auto", "sangue", "morte", "conhecimento", "energia", "medo"`,
+      `- AMEAÇAS OFICIAIS (use o nome exato se corresponder): ${threatsList}`,
+      `- ORIGENS OFICIAIS: ${origensList}`,
+      `- TIPOS DE ALIADO: "acolito", "faz-tudo", "guerrilheiro", "socorrista"`,
+      `- URGÊNCIAS DE CENA: "muito-baixo", "baixo", "medio", "alto", "muito-alto"`,
+      `- MODOS DE PREPARAÇÃO: "nenhum", "pouco", "bastante"`,
+      '',
+      'REGRAS INVIOLÁVEIS:',
+      '1. NADA PODE SER PERDIDO: Preserve todas as informações, detalhes de história, regras especiais, rituais, itens customizados, falas, salas extras e ameaças homebrew mencionadas no .md. Se algo não couber em um campo específico (ex: criatura homebrew ou regra de cena extra), inclua na descrição da cena ou em "masterNotes".',
+      '2. NÃO INVENTE silenciosamente o que faltou na primeira leitura se o usuário não pediu ainda: mapeie o que existe, use valores neutros/base apenas onde estruturalmente obrigatório e REPORTE em "issues" tudo que está faltando ou estranho.',
+      '3. AUDITORIA ("issues"): Liste cada lacuna ou estranheza encontrada, como: falta de Briefing, falta de Pista Inicial, falta de Fim da História/Premissa, falta de Aliado, falta de Objeto ou Evento, grupo/NEX ausente, cenas sem pistas/DTs, ameaça com VD muito desproporcional ao NEX*agentes do grupo, criatura mencionada que não existe na lista oficial, ou contradições internas.',
+      '4. Quando receber instruções do usuário em uma rodada de revisão, aplique exatamente o que o usuário pediu, mantendo intacto tudo que já estava no .md original, e retorne "issues": [] se todas as pendências tiverem sido resolvidas.',
+      '',
+      'RESPONDA EXCLUSIVAMENTE EM JSON VÁLIDO COM ESTA ESTRUTURA:',
+      '{',
+      '  "aiSummary": "Resumo objetivo do que foi encontrado no arquivo",',
+      '  "missionDraft": {',
+      '    "title": "Título do caso",',
+      '    "element": "auto|sangue|morte|conhecimento|energia|medo",',
+      '    "partySize": 4,',
+      '    "partyNex": 15,',
+      '    "pillars": {',
+      '      "sujeito": { "valor": 1, "elemento": null },',
+      '      "acao": { "valores": [1], "elemento": null },',
+      '      "local": { "valores": [2], "status": null },',
+      '      "aliado": { "valor": 1, "agenteStatus": null },',
+      '      "objeto": { "valores": [4], "tipo": null, "mods": null },',
+      '      "evento": { "valor": 1 }',
+      '    },',
+      '    "fimHistoria": "string",',
+      '    "premissa": "string",',
+      '    "briefing": "string",',
+      '    "pistaInicial": "string",',
+      '    "masterNotes": "string",',
+      '    "questions": ["string"],',
+      '    "prepMode": "nenhum|pouco|bastante",',
+      '    "principalThreatName": "Nome exato da ameaça oficial ou null",',
+      '    "secundariaThreatName": "Nome exato da ameaça oficial ou null",',
+      '    "scenes": [',
+      '      { "titulo": "string", "urgencia": "medio", "descricao": "string", "clues": [{ "dt": "DT 15 (Baixa)", "texto": "string" }] }',
+      '    ],',
+      '    "npcs": [',
+      '      { "kind": "sujeito|aliado|destaque|figurante", "papel": "string", "nome": "string", "genero": "f|m", "idade": 30, "origem": "Investigador", "pericias": "string", "funcao": "string", "envolvimento": "string", "objetivo": "string", "aparencias": ["string"], "personalidades": ["string"], "tipoAliado": null, "atributos": { "agi": 1, "for": 1, "int": 2, "pre": 2, "vig": 1 }, "nex": 15, "pvMax": 20, "sanMax": 20, "peMax": 6 }',
+      '    ]',
+      '  },',
+      '  "issues": [',
+      '    { "step": "Passo 2 · Briefing", "kind": "faltando|estranho", "description": "string", "suggestion": "string" }',
+      '  ]',
+      '}'
+    ].join('\n');
+  }
+
+  function findElementMetaById(id) {
+    const norm = normalizeText(id);
+    if (!norm) return null;
+    return Object.values(D.ELEMENTOS).find((e) => e.id === norm) || null;
+  }
+
+  function hydrateImportedMission(rawDraft) {
+    const d = rawDraft && typeof rawDraft === 'object' ? rawDraft : {};
+    const validElements = new Set(['auto', 'sangue', 'morte', 'conhecimento', 'energia', 'medo']);
+    const elChoice = validElements.has(normalizeText(d.element)) ? normalizeText(d.element) : 'auto';
+
+    const partySize = Math.max(1, Math.min(8, Math.round(Number(d.partySize) || 4)));
+    const allowedNex = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 99];
+    const targetNex = Number.isFinite(Number(d.partyNex)) ? Number(d.partyNex) : 15;
+    const partyNex = allowedNex.reduce((best, cur) => (Math.abs(cur - targetNex) < Math.abs(best - targetNex) ? cur : best), 15);
+
+    const p = d.pillars || {};
+
+    // Sujeito
+    const sujVal = Math.max(1, Math.min(8, Math.round(Number(p.sujeito && p.sujeito.valor) || 1)));
+    const sujObj = resolveSingleSujeito(sujVal);
+    if (sujObj.valor === 8) {
+      const eMeta = findElementMetaById(p.sujeito && p.sujeito.elemento) || (elChoice !== 'auto' && elChoice !== 'medo' ? findElementMetaById(elChoice) : null);
+      if (eMeta) {
+        sujObj.elementoId = eMeta.id;
+        sujObj.elementoNome = eMeta.nome;
+        sujObj.subrolls = [`IA: ${eMeta.nome}`];
+      }
+    }
+
+    // Ação
+    const acaoVals = Array.isArray(p.acao && p.acao.valores) && p.acao.valores.length
+      ? p.acao.valores.map((v) => Math.max(1, Math.min(9, Math.round(Number(v) || 1))))
+      : [Math.max(1, Math.min(9, Math.round(Number(p.acao && p.acao.valor) || 1)))];
+    let acaoObj;
+    const applyAcaoEl = (obj) => {
+      if (obj.valor === 1 || obj.valor === 2) {
+        const eMeta = findElementMetaById(p.acao && p.acao.elemento) || (elChoice !== 'auto' && elChoice !== 'medo' ? findElementMetaById(elChoice) : null);
+        if (eMeta) {
+          obj.elementoId = eMeta.id;
+          obj.elementoNome = eMeta.nome;
+          obj.subrolls = [`IA: ${eMeta.nome}`];
+        }
+      }
+      return obj;
+    };
+    if (acaoVals.length >= 2 && acaoVals[0] !== acaoVals[1]) {
+      const a1 = applyAcaoEl(resolveSingleAcao(acaoVals[0]));
+      const a2 = applyAcaoEl(resolveSingleAcao(acaoVals[1]));
+      acaoObj = {
+        valor: 10, doubleRoll: true, parts: [a1, a2],
+        elementoId: a1.elementoId || a2.elementoId || null,
+        elementoNome: a1.elementoNome || a2.elementoNome || null,
+        subrolls: [`1ª: ${a1.valor}`, `2ª: ${a2.valor}`]
+      };
+    } else {
+      acaoObj = applyAcaoEl(resolveSingleAcao(acaoVals[0]));
+    }
+
+    // Local
+    const locVals = Array.isArray(p.local && p.local.valores) && p.local.valores.length
+      ? p.local.valores.map((v) => Math.max(1, Math.min(19, Math.round(Number(v) || 1))))
+      : [Math.max(1, Math.min(19, Math.round(Number(p.local && p.local.valor) || 1)))];
+    const applyLocStatus = (obj) => {
+      const entry = D.LOCAIS.find((l) => l.valor === obj.valor);
+      if (entry && entry.statusSubroll && p.local && p.local.status) {
+        const isHab = normalizeText(p.local.status).startsWith('hab');
+        obj.status = obj.genero === 'f' ? (isHab ? 'habitada' : 'abandonada') : (isHab ? 'habitado' : 'abandonado');
+        obj.subrolls = [`IA: ${obj.status}`];
+      }
+      return obj;
+    };
+    let localObj;
+    if (locVals.length >= 2 && locVals[0] !== locVals[1]) {
+      const l1 = applyLocStatus(resolveSingleLocal(locVals[0]));
+      const l2 = applyLocStatus(resolveSingleLocal(locVals[1]));
+      localObj = { valor: 20, doubleRoll: true, parts: [l1, l2], subrolls: [`1º: ${l1.valor}`, `2º: ${l2.valor}`] };
+    } else {
+      localObj = applyLocStatus(resolveSingleLocal(locVals[0]));
+    }
+
+    // Aliado
+    const alVal = Math.max(1, Math.min(4, Math.round(Number(p.aliado && p.aliado.valor) || 1)));
+    const aliadoObj = rollAliado(alVal);
+    if (alVal === 4 && p.aliado && p.aliado.agenteStatus) {
+      aliadoObj.agenteStatus = normalizeText(p.aliado.agenteStatus).includes('aposent') ? 'aposentado' : 'na ativa';
+      aliadoObj.subrolls = [`IA: ${aliadoObj.agenteStatus}`];
+    }
+
+    // Objeto
+    const objVals = Array.isArray(p.objeto && p.objeto.valores) && p.objeto.valores.length
+      ? p.objeto.valores.map((v) => Math.max(1, Math.min(5, Math.round(Number(v) || 4))))
+      : [Math.max(1, Math.min(5, Math.round(Number(p.objeto && p.objeto.valor) || 4)))];
+    const applyObjMeta = (obj) => {
+      const entry = D.OBJETOS.find((o) => o.valor === obj.valor);
+      if (entry && entry.subroll === 'tipoObjeto' && p.objeto && p.objeto.tipo) {
+        const tNorm = normalizeText(p.objeto.tipo);
+        obj.tipo = tNorm.includes('arma') ? 'Arma' : tNorm.includes('prote') ? 'Proteção' : 'Equipamento geral/acessório';
+        obj.subrolls = [`IA: ${obj.tipo}`];
+      }
+      if (entry && entry.modsRoll && p.objeto && p.objeto.mods !== null && p.objeto.mods !== undefined) {
+        obj.mods = Math.max(0, Math.min(2, Math.round(Number(p.objeto.mods) || 0)));
+        obj.subrolls.push(`${obj.mods} modif.`);
+      }
+      return obj;
+    };
+    let objetoObj;
+    if (objVals.length >= 2 && objVals[0] !== objVals[1]) {
+      const o1 = applyObjMeta(resolveSingleObjeto(objVals[0]));
+      const o2 = applyObjMeta(resolveSingleObjeto(objVals[1]));
+      objetoObj = { valor: 6, doubleRoll: true, parts: [o1, o2], subrolls: [`1º: ${o1.valor}`, `2º: ${o2.valor}`] };
+    } else {
+      objetoObj = applyObjMeta(resolveSingleObjeto(objVals[0]));
+    }
+
+    // Evento
+    const evVal = Math.max(1, Math.min(12, Math.round(Number(p.evento && p.evento.valor) || 1)));
+    const eventoObj = rollEvento(evVal);
+
+    // Threats
+    const findThreat = (name) => {
+      if (!name) return null;
+      const target = normalizeText(name);
+      return D.AMEACAS.find((a) => normalizeText(a.nome) === target)
+        || D.AMEACAS.find((a) => normalizeText(a.nome).includes(target) || target.includes(normalizeText(a.nome)))
+        || null;
+    };
+    const principalThreat = findThreat(d.principalThreatName);
+    const secundariaThreat = findThreat(d.secundariaThreatName);
+
+    // Prep & Scenes
+    const prepMode = D.MODOS_PREPARACAO[d.prepMode] ? d.prepMode : 'pouco';
+    const validUrg = new Set(D.URGENCIAS.map((u) => u.id));
+    let scenes = Array.isArray(d.scenes) ? d.scenes.filter((s) => s && (s.titulo || s.descricao || (s.clues && s.clues.length))).map((sc, idx) => ({
+      titulo: String(sc.titulo || `Cena ${idx + 1}`).trim(),
+      urgencia: validUrg.has(sc.urgencia) ? sc.urgencia : 'medio',
+      descricao: String(sc.descricao || '').trim(),
+      clues: Array.isArray(sc.clues) && sc.clues.length
+        ? sc.clues.map((cl) => ({ dt: String((cl && cl.dt) || 'DT 15 (Baixa)').trim(), texto: String((cl && cl.texto) || '').trim() }))
+        : [{ dt: 'DT 15 (Baixa)', texto: '' }]
+    })) : [];
+
+    // NPCs
+    const validKinds = new Set(['sujeito', 'aliado', 'destaque', 'figurante']);
+    const validAllyTypes = new Set(D.TIPOS_ALIADO.map((t) => t.id));
+    const npcs = Array.isArray(d.npcs) ? d.npcs.filter((n) => n && n.nome).map((n, idx) => {
+      const kind = validKinds.has(n.kind) ? n.kind : 'figurante';
+      const baseStats = buildNpcStats(kind);
+      const idade = Math.max(6, Math.min(99, Math.round(Number(n.idade) || 30)));
+      const faixa = idade <= 12 ? 'Criança' : idade <= 17 ? 'Adolescente' : idade <= 24 ? 'Jovem' : idade <= 44 ? 'Adulto' : idade <= 64 ? 'Maduro' : 'Idoso';
+      const origMatch = D.ORIGENS.find((o) => normalizeText(o.nome) === normalizeText(n.origem));
+      const attrs = n.atributos && typeof n.atributos === 'object' ? {
+        agi: Number.isFinite(Number(n.atributos.agi)) ? Number(n.atributos.agi) : baseStats.atributos.agi,
+        for: Number.isFinite(Number(n.atributos.for)) ? Number(n.atributos.for) : baseStats.atributos.for,
+        int: Number.isFinite(Number(n.atributos.int)) ? Number(n.atributos.int) : baseStats.atributos.int,
+        pre: Number.isFinite(Number(n.atributos.pre)) ? Number(n.atributos.pre) : baseStats.atributos.pre,
+        vig: Number.isFinite(Number(n.atributos.vig)) ? Number(n.atributos.vig) : baseStats.atributos.vig
+      } : baseStats.atributos;
+
+      const pvMax = Math.max(1, Math.round(Number(n.pvMax) || baseStats.vitais.pvMax));
+      const sanMax = Math.max(1, Math.round(Number(n.sanMax) || baseStats.vitais.sanMax));
+      const peMax = Math.max(1, Math.round(Number(n.peMax) || baseStats.vitais.peMax));
+
+      return {
+        id: `npc-imp-${Date.now()}-${idx}-${roll(999)}`,
+        kind,
+        papel: String(n.papel || (kind === 'sujeito' ? 'Sujeito (Antagonista)' : kind === 'aliado' ? 'Aliado do Caso' : kind === 'destaque' ? 'NPC de Destaque' : 'Figurante')),
+        nome: String(n.nome).trim(),
+        genero: n.genero === 'f' ? 'f' : 'm',
+        idade,
+        faixa,
+        origem: origMatch ? origMatch.nome : String(n.origem || 'Investigador'),
+        pericias: String(n.pericias || (origMatch ? origMatch.pericias : 'Investigação e Percepção')),
+        funcao: String(n.funcao || origMatch?.nome || 'Envolvido no caso'),
+        envolvimento: String(n.envolvimento || 'ligado aos acontecimentos da missão'),
+        objetivo: String(n.objetivo || 'sobreviver e defender seus interesses'),
+        aparencias: Array.isArray(n.aparencias) && n.aparencias.length ? n.aparencias.map(String) : ['Traços marcantes descritos no arquivo'],
+        personalidades: Array.isArray(n.personalidades) && n.personalidades.length ? n.personalidades.map(String) : ['Comportamento cauteloso'],
+        tipoAliado: kind === 'aliado' ? (validAllyTypes.has(n.tipoAliado) ? n.tipoAliado : 'faz-tudo') : null,
+        atributos: attrs,
+        nex: Math.max(0, Math.min(99, Math.round(Number(n.nex) || baseStats.nex))),
+        vitais: { pv: pvMax, pvMax, san: sanMax, sanMax, pe: peMax, peMax }
+      };
+    }) : [];
+
+    const hydrated = {
+      caseId: generateUniqueCaseId(),
+      title: String(d.title || '').trim(),
+      titleEdited: Boolean(String(d.title || '').trim()),
+      manualElement: elChoice,
+      partySize,
+      partyNex,
+      fimHistoria: String(d.fimHistoria || '').trim(),
+      premissa: String(d.premissa || '').trim(),
+      briefing: String(d.briefing || '').trim(),
+      pistaInicial: String(d.pistaInicial || '').trim(),
+      masterNotes: String(d.masterNotes || '').trim(),
+      questions: Array.isArray(d.questions) && d.questions.length ? d.questions.map(String) : [],
+      prepMode,
+      scenes,
+      pinnedThreats: { principal: principalThreat, secundaria: secundariaThreat },
+      npcs,
+      mission: { sujeito: sujObj, acao: acaoObj, local: localObj, aliado: aliadoObj, objeto: objetoObj, evento: eventoObj }
+    };
+
+    if (!hydrated.scenes.length) {
+      const prevMission = state.mission;
+      state.mission = hydrated.mission;
+      hydrated.scenes = buildSceneTemplates(prepMode);
+      state.mission = prevMission;
+    }
+
+    return hydrated;
+  }
+
+  function finalizeImportedMission(hydrated, sourceLabel) {
+    Object.assign(state, {
+      caseId: hydrated.caseId,
+      title: hydrated.title,
+      titleEdited: hydrated.titleEdited,
+      manualElement: hydrated.manualElement,
+      partySize: hydrated.partySize,
+      partyNex: hydrated.partyNex,
+      fimHistoria: hydrated.fimHistoria,
+      premissa: hydrated.premissa,
+      briefing: hydrated.briefing,
+      pistaInicial: hydrated.pistaInicial,
+      masterNotes: hydrated.masterNotes,
+      questions: hydrated.questions,
+      prepMode: hydrated.prepMode,
+      scenes: hydrated.scenes,
+      pinnedThreats: hydrated.pinnedThreats,
+      npcs: hydrated.npcs,
+      locks: { sujeito: false, acao: false, local: false, aliado: false, objeto: false, evento: false },
+      mission: hydrated.mission
+    });
+
+    if (!state.title) state.title = generateAutoTitle();
+    if (!state.questions.length) state.questions = buildGuidingQuestions();
+
+    const activeEl = getActiveElement();
+    state.threatFilter.element = activeEl.id !== 'ordem' ? activeEl.id : 'all';
+    if (hydrated.pinnedThreats.principal) state.selectedThreatName = hydrated.pinnedThreats.principal.nome;
+
+    saveCurrentMission();
+    saveDraft();
+    setStep(6, true);
+    showToast(`Missão "${state.title}" importada (${sourceLabel}) e salva em Missões!`);
+  }
+
+  function renderAiReviewModal() {
+    const sub = document.getElementById('ai-modal-subtitle');
+    const mapped = document.getElementById('ai-mapped-summary');
+    const issuesEl = document.getElementById('ai-issues-container');
+    const promptSec = document.getElementById('ai-prompt-section');
+    const acceptBtn = document.getElementById('btn-ai-accept-as-is');
+    const resolveBtn = document.getElementById('btn-ai-resolve');
+
+    if (aiImportSession.errorMessage && !aiImportSession.draft) {
+      sub.textContent = `Arquivo: ${aiImportSession.fileName} — Falha ao consultar a IA em background.`;
+      mapped.innerHTML = '';
+      issuesEl.innerHTML = `
+        <div class="ai-issue-card is-strange">
+          <div class="ai-issue-head">
+            <span class="ai-issue-step">Conexão / API Gemini</span>
+            <span class="ai-issue-badge">Erro</span>
+          </div>
+          <p class="ai-issue-desc">${escapeHtml(aiImportSession.errorMessage)}</p>
+          <p class="ai-issue-sug">Você pode verificar a Chave IA acima, tentar novamente ou importar localmente sem IA.</p>
+        </div>
+      `;
+      promptSec.hidden = true;
+      acceptBtn.textContent = 'Importar Localmente (Sem IA)';
+      resolveBtn.textContent = 'Tentar Novamente';
+      return;
+    }
+
+    const d = aiImportSession.draft || {};
+    const scenesCount = Array.isArray(d.scenes) ? d.scenes.length : 0;
+    const npcsCount = Array.isArray(d.npcs) ? d.npcs.length : 0;
+    const threatText = [d.principalThreatName, d.secundariaThreatName].filter(Boolean).join(' + ') || 'Nenhuma oficial';
+
+    sub.textContent = `${aiImportSession.fileName}${aiImportSession.aiSummary ? ` — ${aiImportSession.aiSummary}` : ''}`;
+    mapped.innerHTML = `
+      <div class="ai-mapped-cell"><span class="ai-mapped-label">Título</span><span class="ai-mapped-value">${escapeHtml(d.title || 'Sem título')}</span></div>
+      <div class="ai-mapped-cell"><span class="ai-mapped-label">Grupo / NEX</span><span class="ai-mapped-value">${d.partySize || 4} agentes · NEX ${d.partyNex ?? 15}%</span></div>
+      <div class="ai-mapped-cell"><span class="ai-mapped-label">Elemento</span><span class="ai-mapped-value">${escapeHtml((d.element || 'auto').toUpperCase())}</span></div>
+      <div class="ai-mapped-cell"><span class="ai-mapped-label">Ameaças</span><span class="ai-mapped-value">${escapeHtml(threatText)}</span></div>
+      <div class="ai-mapped-cell"><span class="ai-mapped-label">Cenas</span><span class="ai-mapped-value">${scenesCount} cena(s)</span></div>
+      <div class="ai-mapped-cell"><span class="ai-mapped-label">NPCs</span><span class="ai-mapped-value">${npcsCount} ficha(s)</span></div>
+    `;
+
+    const issues = Array.isArray(aiImportSession.issues) ? aiImportSession.issues : [];
+    issuesEl.innerHTML = issues.length === 0
+      ? '<div class="empty-state">Nenhuma inconsistência restante. Tudo pronto para criar a nova missão!</div>'
+      : issues.map((iss) => {
+        const isStrange = normalizeText(iss.kind).includes('estranh');
+        return `
+          <article class="ai-issue-card ${isStrange ? 'is-strange' : 'is-missing'}">
+            <div class="ai-issue-head">
+              <span class="ai-issue-step">${escapeHtml(iss.step || 'Revisão Geral')}</span>
+              <span class="ai-issue-badge">${isStrange ? 'Estranho' : 'Faltando'}</span>
+            </div>
+            <p class="ai-issue-desc">${escapeHtml(iss.description || '')}</p>
+            ${iss.suggestion ? `<p class="ai-issue-sug"><strong>Sugestão:</strong> ${escapeHtml(iss.suggestion)}</p>` : ''}
+          </article>
+        `;
+      }).join('');
+
+    promptSec.hidden = false;
+    acceptBtn.textContent = 'Importar Assim Mesmo';
+    resolveBtn.textContent = 'Aplicar Instruções com IA';
+  }
+
+  async function handleMdFileUpload(file) {
+    try {
+      const text = await file.text();
+      if (!text.trim()) {
+        showToast('O arquivo .md está vazio.');
+        return;
+      }
+
+      aiImportSession.fileName = file.name;
+      aiImportSession.rawMarkdown = text;
+      aiImportSession.draft = null;
+      aiImportSession.aiSummary = '';
+      aiImportSession.issues = [];
+      aiImportSession.errorMessage = '';
+
+      document.getElementById('ai-user-prompt').value = '';
+      setAiBgLoading(true, `IA lendo e avaliando "${file.name}"...`);
+
+      const result = await callOrdoGemini(
+        buildOrdoAiSystemPrompt(),
+        `Arquivo Markdown (${file.name}):\n\n${text}`
+      );
+
+      setAiBgLoading(false);
+      aiImportSession.draft = result.missionDraft || {};
+      aiImportSession.aiSummary = result.aiSummary || '';
+      aiImportSession.issues = Array.isArray(result.issues) ? result.issues : [];
+
+      if (aiImportSession.issues.length === 0) {
+        const hydrated = hydrateImportedMission(aiImportSession.draft);
+        finalizeImportedMission(hydrated, file.name);
+      } else {
+        openAiReviewModal();
+      }
+    } catch (err) {
+      setAiBgLoading(false);
+      aiImportSession.errorMessage = err && err.message ? err.message : 'Erro desconhecido ao consultar IA.';
+      openAiReviewModal();
+    }
+  }
+
+  async function retryAiAnalysis() {
+    if (!aiImportSession.rawMarkdown) return;
+    closeAiReviewModal();
+    aiImportSession.errorMessage = '';
+    setAiBgLoading(true, `IA reavaliando "${aiImportSession.fileName}"...`);
+    try {
+      const result = await callOrdoGemini(
+        buildOrdoAiSystemPrompt(),
+        `Arquivo Markdown (${aiImportSession.fileName}):\n\n${aiImportSession.rawMarkdown}`
+      );
+      setAiBgLoading(false);
+      aiImportSession.draft = result.missionDraft || {};
+      aiImportSession.aiSummary = result.aiSummary || '';
+      aiImportSession.issues = Array.isArray(result.issues) ? result.issues : [];
+      if (aiImportSession.issues.length === 0) {
+        finalizeImportedMission(hydrateImportedMission(aiImportSession.draft), aiImportSession.fileName);
+      } else {
+        openAiReviewModal();
+      }
+    } catch (err) {
+      setAiBgLoading(false);
+      aiImportSession.errorMessage = err && err.message ? err.message : 'Erro desconhecido ao consultar IA.';
+      openAiReviewModal();
+    }
+  }
+
+  async function handleAiResolvePrompt() {
+    const promptText = document.getElementById('ai-user-prompt').value.trim();
+    if (!promptText) {
+      showToast('Escreva uma instrução no campo acima ou clique em "Importar Assim Mesmo".');
+      document.getElementById('ai-user-prompt').focus();
+      return;
+    }
+
+    const resolveBtn = document.getElementById('btn-ai-resolve');
+    resolveBtn.disabled = true;
+    resolveBtn.textContent = 'Processando com IA...';
+    setAiBgLoading(true, 'IA aplicando suas instruções na missão...');
+
+    try {
+      const userPayload = [
+        `ARQUIVO ORIGINAL (${aiImportSession.fileName}):`,
+        aiImportSession.rawMarkdown,
+        '',
+        'RASCUNHO ATUAL MAPEADO:',
+        JSON.stringify(aiImportSession.draft),
+        '',
+        'PENDÊNCIAS APONTADAS ANTERIORMENTE:',
+        JSON.stringify(aiImportSession.issues),
+        '',
+        `INSTRUÇÕES DO USUÁRIO PARA PROCEDER:`,
+        promptText
+      ].join('\n');
+
+      const result = await callOrdoGemini(buildOrdoAiSystemPrompt(), userPayload);
+      setAiBgLoading(false);
+      resolveBtn.disabled = false;
+      resolveBtn.textContent = 'Aplicar Instruções com IA';
+
+      aiImportSession.draft = result.missionDraft;
+      aiImportSession.aiSummary = result.aiSummary || aiImportSession.aiSummary;
+      aiImportSession.issues = Array.isArray(result.issues) ? result.issues : [];
+      aiImportSession.errorMessage = '';
+
+      if (aiImportSession.issues.length === 0) {
+        const hydrated = hydrateImportedMission(aiImportSession.draft);
+        closeAiReviewModal();
+        finalizeImportedMission(hydrated, aiImportSession.fileName);
+      } else {
+        document.getElementById('ai-user-prompt').value = '';
+        renderAiReviewModal();
+        showToast('Instruções aplicadas! Revise os pontos restantes abaixo ou importe.');
+      }
+    } catch (err) {
+      setAiBgLoading(false);
+      resolveBtn.disabled = false;
+      resolveBtn.textContent = 'Aplicar Instruções com IA';
+      showToast(`Erro da IA: ${err && err.message ? err.message : 'falha na chamada'}`);
+    }
+  }
+
+  function parseMarkdownLocallyFallback(mdText, fileName) {
+    const lines = String(mdText || '').split(/\r?\n/);
+    const titleLine = lines.find((l) => /^#\s+/.test(l));
+    const title = titleLine ? titleLine.replace(/^#\s+/, '').trim() : fileName.replace(/\.(md|markdown|txt)$/i, '');
+    const normAll = normalizeText(mdText);
+    const matchedThreat = D.AMEACAS.find((a) => normAll.includes(normalizeText(a.nome)));
+    const elGuess = ['sangue', 'morte', 'conhecimento', 'energia', 'medo'].find((e) => normAll.includes(e)) || 'auto';
+    return {
+      title,
+      element: elGuess,
+      partySize: 4,
+      partyNex: 15,
+      pillars: {},
+      fimHistoria: '',
+      premissa: '',
+      briefing: '',
+      pistaInicial: '',
+      masterNotes: mdText.trim(),
+      prepMode: 'pouco',
+      principalThreatName: matchedThreat ? matchedThreat.nome : null,
+      secundariaThreatName: null,
+      scenes: [],
+      npcs: []
+    };
   }
 
   function init() {
